@@ -34,6 +34,18 @@ PSeInt is a pseudolanguage for expressing algorithms in Spanish. This interprete
 
 The original source is distributed under [GPL v2](https://sourceforge.net/p/pseint/code/ci/5ee1dc260181191e1cfa83fe02726f6812f6481c/tree/license.txt); this independent implementation has its own license below.
 
+## Compatibility scope and limits
+
+This implementation targets only the original version 20220506 `<predeterminado>` profile; it does not claim compatibility with other configurable profiles. A few host-independent choices are explicit:
+
+- The library counts Unicode scalar values for `Longitud` and `SubCadena`. Precomposed ISO-8859-1 characters therefore occupy one position. Combining sequences and supplementary characters can differ from some original builds; this implementation keeps one Unicode model across host platforms.
+- Seeded random draws follow the Linux libc sequence on every host to keep seeded programs reproducible. Results can differ from an original build using another C runtime.
+- Parsing and execution stop at 64 active nested levels and return a source diagnostic. This is an implementation safety policy, not a PSeInt language restriction, and can reject deeper programs accepted by the original.
+
+Bytes valid under both encodings are interpreted as UTF-8. The default library host applies the same fallback to input lines; custom hosts provide Unicode strings.
+
+See [reference coverage](REFERENCE-COVERAGE.md) for the selected language profile, tests, and compatibility boundaries.
+
 ## Source example
 
 Save a UTF-8 file as `cuenta.psc`:
@@ -55,25 +67,33 @@ Algoritmo Cuenta
 FinAlgoritmo
 ```
 
+## Development
+
+Use Rust 1.93 or later for local development. Run these commands from the repository root:
+
+```sh
+cargo fmt --all -- --check
+cargo check --locked
+cargo test --locked --all-targets
+git diff --check
+```
+
+## License
+
+This project is licensed under [GPL-3.0-or-later](LICENSE).
+
+## Support
+
+If this project is useful to you, you can [sponsor its maintainer](https://github.com/sponsors/diegopn).
+
+## Project policies
+
+- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [GPL-3.0-or-later license](LICENSE)
+
 ## Standalone command-line runner
-
-Install [Rust and Cargo](https://www.rust-lang.org/tools/install) first. This project requires Rust 1.93 or newer.
-
-```sh
-git clone --branch main https://github.com/diegopn/potoo-pseint-interpreter.git
-cd potoo-pseint-interpreter
-cargo install --path . --locked --bin potoo-pseint
-```
-
-Cargo places the executable in its configured binary directory, usually `~/.cargo/bin`. Add that directory to your `PATH` if the `potoo-pseint` command is not found.
-
-To build without installing:
-
-```sh
-cargo build --release --locked --bin potoo-pseint
-```
-
-The executable is written to `target/release/` (`potoo-pseint.exe` on Windows).
 
 Run the sample file from the repository root with:
 
@@ -172,17 +192,25 @@ potoo-pseint --nouser --input=4 --noinput cuenta.psc
 
 On macOS, add the `export PATH="$HOME/.local/bin:$PATH"` line to `~/.zprofile` to keep the command available in future sessions.
 
-## Compatibility decisions
+## Install from source
 
-This implementation targets only the original version 20220506 `<predeterminado>` profile; it does not claim compatibility with other configurable profiles. A few host-independent choices are explicit:
+Install [Rust and Cargo](https://www.rust-lang.org/tools/install) first. This project requires Rust 1.93 or newer.
 
-- The library counts Unicode scalar values for `Longitud` and `SubCadena`. Precomposed ISO-8859-1 characters therefore occupy one position. Combining sequences and supplementary characters can differ from some original builds; this implementation keeps one Unicode model across host platforms.
-- Seeded random draws follow the Linux libc sequence on every host to keep seeded programs reproducible. Results can differ from an original build using another C runtime.
-- Parsing and execution stop at 64 active nested levels and return a source diagnostic. This is an implementation safety policy, not a PSeInt language restriction, and can reject deeper programs accepted by the original.
+```sh
+git clone --branch main https://github.com/diegopn/potoo-pseint-interpreter.git
+cd potoo-pseint-interpreter
+cargo install --path . --locked --bin potoo-pseint
+```
 
-Bytes valid under both encodings are interpreted as UTF-8. The default library host applies the same fallback to input lines; custom hosts provide Unicode strings.
+Cargo places the executable in its configured binary directory, usually `~/.cargo/bin`. Add that directory to your `PATH` if the `potoo-pseint` command is not found.
 
-See [reference coverage](REFERENCE-COVERAGE.md) for the selected language profile, tests, and compatibility boundaries.
+To build without installing:
+
+```sh
+cargo build --release --locked --bin potoo-pseint
+```
+
+The executable is written to `target/release/` (`potoo-pseint.exe` on Windows).
 
 ## Use as a Rust library
 
@@ -220,25 +248,3 @@ FinAlgoritmo
 ```
 
 For IDE integration, implement `Host` and call `run_with_host`. The host receives `on_line` callbacks before statements execute; `Step::variable` reads current scalar or array values. Override input, console clearing, waits, random seeding, or execution callbacks to match the embedding environment. The built-in `run` entry point uses the default console host.
-
-## Development
-
-Run these commands from the repository root:
-
-```sh
-cargo fmt --all -- --check
-cargo check --locked
-cargo test --locked
-git diff --check
-```
-
-## Support
-
-If this project is useful to you, you can [sponsor its maintainer](https://github.com/sponsors/diegopn).
-
-## Project policies
-
-- [Code of conduct](CODE_OF_CONDUCT.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [GPL-3.0-or-later license](LICENSE)
