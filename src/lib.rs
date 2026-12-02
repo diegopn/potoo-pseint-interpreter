@@ -71,6 +71,7 @@ pub struct Step<'a> {
     pub column: usize,
     pub routine: &'a str,
     pub call_depth: usize,
+    pub(crate) variable_names: &'a [String],
     pub(crate) inspect: &'a dyn Fn(&str, Option<&[i32]>) -> Option<Variable>,
 }
 
@@ -78,6 +79,14 @@ impl Step<'_> {
     /// Reads a variable or an array element using the original one-based indices.
     pub fn variable(&self, name: &str, index: Option<&[i32]>) -> Option<Variable> {
         (self.inspect)(name, index)
+    }
+
+    /// Reads all currently visible scalar variables and arrays.
+    pub fn variables(&self) -> Vec<(String, Variable)> {
+        self.variable_names
+            .iter()
+            .filter_map(|name| self.variable(name, None).map(|value| (name.clone(), value)))
+            .collect()
     }
 }
 
