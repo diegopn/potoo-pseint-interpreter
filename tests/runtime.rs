@@ -42,6 +42,7 @@ fn host_observes_the_current_variable_before_the_statement_runs() {
     #[derive(Default)]
     struct Inspector {
         observed: Option<(usize, Option<String>)>,
+        variables: Vec<(String, Option<String>)>,
     }
 
     impl Host for Inspector {
@@ -51,6 +52,11 @@ fn host_observes_the_current_variable_before_the_statement_runs() {
                     step.line,
                     step.variable("total", None).and_then(|v| v.value),
                 ));
+                self.variables = step
+                    .variables()
+                    .into_iter()
+                    .map(|(name, variable)| (name, variable.value))
+                    .collect();
             }
             Ok(())
         }
@@ -65,6 +71,10 @@ fn host_observes_the_current_variable_before_the_statement_runs() {
     run_with_host(source, &mut input, &mut output, &mut host).unwrap();
 
     assert_eq!(host.observed, Some((4, Some("6".to_owned()))));
+    assert!(
+        host.variables
+            .contains(&("TOTAL".to_owned(), Some("6".to_owned())))
+    );
     assert_eq!(String::from_utf8(output).unwrap(), "6\n");
 }
 
