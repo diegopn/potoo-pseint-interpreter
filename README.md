@@ -19,7 +19,16 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
-Originally developed as part of the Potoo IDE project, this interpreter is an independent Rust software package intended to be distributed separately from the IDE. It can be embedded as a library in other Rust projects or run as a standalone command-line tool on Linux, macOS, and Windows.
+Practice Spanish algorithm pseudocode with the pinned PSeInt default profile.
+
+**Key features**
+
+- Interpret the original 20220506 syntax and the documented default profile.
+- Use typed and inferred values, expressions, arrays, and bounds checks.
+- Write conditionals, loops, procedures, functions, and recursive calls.
+- Use text and math helpers, seeded randomness, and host-mediated waits.
+- Run UTF-8 source, check-only mode, supplied input, and source-coordinate diagnostics.
+
 
 PSeInt is a pseudolanguage for expressing algorithms in Spanish. This interpreter targets the original version 20220506 and its `<predeterminado>` profile.
 
