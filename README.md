@@ -19,7 +19,16 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
-Originally developed as part of the Potoo IDE project, this interpreter is an independent Rust software package intended to be distributed separately from the IDE. It can be embedded as a library in other Rust projects or run as a standalone command-line tool on Linux, macOS, and Windows.
+Practice Spanish algorithm pseudocode with the pinned PSeInt default profile.
+
+**Key features**
+
+- Interpret the original 20220506 syntax and the documented default profile.
+- Use typed and inferred values, expressions, arrays, and bounds checks.
+- Write conditionals, loops, procedures, functions, and recursive calls.
+- Use text and math helpers, seeded randomness, and host-mediated waits.
+- Run UTF-8 source, check-only mode, supplied input, and source-coordinate diagnostics.
+
 
 PSeInt is a pseudolanguage for expressing algorithms in Spanish. This interpreter targets the original version 20220506 and its `<predeterminado>` profile.
 
@@ -77,21 +86,6 @@ cargo check --locked
 cargo test --locked --all-targets
 git diff --check
 ```
-
-## License
-
-This project is licensed under [GPL-3.0-or-later](LICENSE).
-
-## Support
-
-If this project is useful to you, you can [sponsor its maintainer](https://github.com/sponsors/diegopn).
-
-## Project policies
-
-- [Code of conduct](CODE_OF_CONDUCT.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [GPL-3.0-or-later license](LICENSE)
 
 ## Standalone command-line runner
 
@@ -248,3 +242,29 @@ FinAlgoritmo
 ```
 
 For IDE integration, implement `Host` and call `run_with_host`. The host receives `on_line` callbacks before statements execute; `Step::variable` reads current scalar or array values. Override input, console clearing, waits, random seeding, or execution callbacks to match the embedding environment. The built-in `run` entry point uses the default console host.
+
+## License
+
+This project is licensed under [GPL-3.0-or-later](LICENSE).
+
+## Support
+
+If this interpreter is useful in your work, you can support its continued development:
+
+<p align="left">
+  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+</p>
+
+## Project policies
+
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
+
+## DOI and citation
+
+No Figshare DOI is assigned for this project. Use the repository's [main branch](https://github.com/diegopn/potoo-pseint-interpreter/tree/main) as the source.
+
+Suggested reference (ABNT NBR 6023:2018):
+
+> NASCIMENTO, Diego Pereira do. *PSeInt Interpreter*. 2026. Programa de computador. Disponível em: https://github.com/diegopn/potoo-pseint-interpreter/tree/main. Acesso em: 3 dez. 2026.
