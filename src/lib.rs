@@ -2,11 +2,13 @@
 
 //! Interpreter for PSeInt’s default command-line profile.
 
-mod builtins;
-mod check;
-mod lexer;
-mod parser;
+mod analysis;
 mod runtime;
+mod syntax;
+
+pub(crate) use analysis::check;
+pub(crate) use runtime::builtins;
+pub(crate) use syntax::{lexer, parser};
 
 use std::fmt;
 use std::io::{self, BufRead, Write};
