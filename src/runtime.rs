@@ -421,10 +421,7 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
     }
 
     fn on_line(&mut self, frame: &Frame<'a>, at: Position) -> Result<(), Diagnostic> {
-        let variable_names = frame
-            .keys()
-            .map(|name| (*name).to_owned())
-            .collect::<Vec<_>>();
+        let variable_names = frame.keys().copied().collect::<Vec<_>>();
         let inspect = |name: &str, subscript: Option<&[i32]>| {
             let address = frame.get(name.to_uppercase().as_str())?;
             let slot = address.slot.borrow();
