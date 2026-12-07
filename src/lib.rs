@@ -147,6 +147,12 @@ pub trait Host {
         Ok(())
     }
 
+    /// Whether execution should build and report source-line events. Read once per run.
+    /// Defaults to `true` for hosts that use [`Host::on_line`].
+    fn line_events_enabled(&self) -> bool {
+        true
+    }
+
     /// Provides the initial seed for `Azar` and `Aleatorio`.
     fn random_seed(&mut self) -> u32 {
         SystemTime::now()
@@ -170,7 +176,11 @@ fn read_line_utf8_or_latin1(input: &mut dyn BufRead, line: &mut String) -> io::R
 }
 
 struct Console;
-impl Host for Console {}
+impl Host for Console {
+    fn line_events_enabled(&self) -> bool {
+        false
+    }
+}
 
 /// Parses and checks a UTF-8 program, then executes it with console behavior.
 pub fn run(

@@ -8,6 +8,9 @@ repository = "https://github.com/diegopn/potoo-pseint-interpreter"
 readme = "README.md"
 description = "Independent Rust interpreter for the PSeInt default profile"
 
+[profile.release]
+strip = "symbols"
+
 [lib]
 path = "src/lib.rs"
 

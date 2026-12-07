@@ -1,4 +1,4 @@
-use std::io::{self, Cursor};
+use std::io::{self, Cursor, Write};
 
 use potoo_pseint_interpreter::{Host, Step, check, run, run_with_host};
 
@@ -107,4 +107,63 @@ fn default_host_decodes_latin1_runtime_input_as_unicode() {
     run(source, &mut input, &mut output).unwrap();
 
     assert_eq!(String::from_utf8(output).unwrap(), "> niño\n");
+}
+
+#[test]
+fn output_flushes_once_after_a_statement_with_multiple_expressions() {
+    #[derive(Default)]
+    struct CountingWriter {
+        bytes: Vec<u8>,
+        flushes: usize,
+    }
+
+    impl Write for CountingWriter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.flushes += 1;
+            Ok(())
+        }
+    }
+
+    let source = "Algoritmo Salida\nEscribir 1, \":\", 2, \":\", 3, \":\", 4\nFinAlgoritmo";
+    let mut input = Cursor::new(Vec::new());
+    let mut output = CountingWriter::default();
+
+    run(source, &mut input, &mut output).unwrap();
+
+    assert_eq!(output.bytes, b"1:2:3:4\n");
+    assert_eq!(output.flushes, 1);
+}
+
+#[test]
+fn disabled_line_events_skip_snapshot_work() {
+    #[derive(Default)]
+    struct SilentHost {
+        callbacks: usize,
+    }
+
+    impl Host for SilentHost {
+        fn line_events_enabled(&self) -> bool {
+            false
+        }
+
+        fn on_line(&mut self, _step: &Step<'_>) -> io::Result<()> {
+            self.callbacks += 1;
+            Ok(())
+        }
+    }
+
+    let source = "Algoritmo SinEventos\ntotal <- 0\nMientras total < 3 Hacer\ntotal <- total + 1\nFin Mientras\nEscribir total\nFinAlgoritmo";
+    let mut input = Cursor::new(Vec::new());
+    let mut output = Vec::new();
+    let mut host = SilentHost::default();
+
+    run_with_host(source, &mut input, &mut output, &mut host).unwrap();
+
+    assert_eq!(host.callbacks, 0);
+    assert_eq!(String::from_utf8(output).unwrap(), "3\n");
 }
