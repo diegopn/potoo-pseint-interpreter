@@ -87,6 +87,25 @@ fn check_reports_source_coordinates_for_invalid_structure() {
 }
 
 #[test]
+fn check_reports_the_source_position_when_control_flow_exceeds_the_nesting_limit() {
+    let mut source = String::from("Algoritmo Anidado\n");
+    for _ in 0..65 {
+        source.push_str("Si Verdadero Entonces\n");
+    }
+    source.push_str("Escribir 1\n");
+    for _ in 0..65 {
+        source.push_str("FinSi\n");
+    }
+    source.push_str("FinAlgoritmo\n");
+
+    let diagnostic = check(&source).expect_err("excessive block nesting should be rejected");
+
+    assert!(diagnostic.message.contains("límite de anidamiento"));
+    assert!(diagnostic.line > 0);
+    assert!(diagnostic.column > 0);
+}
+
+#[test]
 fn convertir_a_numero_rejects_a_decimal_point_without_digits() {
     let source = "Algoritmo Demo\nEscribir ConvertirANumero(\".\")\nFinAlgoritmo";
     let mut input = Cursor::new(Vec::new());
@@ -95,6 +114,25 @@ fn convertir_a_numero_rejects_a_decimal_point_without_digits() {
     let diagnostic = run(source, &mut input, &mut output).unwrap_err();
 
     assert!(diagnostic.message.contains("no representa un número"));
+}
+
+#[test]
+fn convertir_a_numero_rejects_incomplete_or_malformed_decimal_strings() {
+    for value in ["", "e1", "1e", "1e+", "--1", "1.2.3"] {
+        let source =
+            format!("Algoritmo Demo\nEscribir ConvertirANumero(\"{value}\")\nFinAlgoritmo");
+        let mut input = Cursor::new(Vec::new());
+        let mut output = Vec::new();
+
+        let diagnostic = run(&source, &mut input, &mut output)
+            .expect_err("malformed decimal text should be rejected");
+
+        assert!(
+            diagnostic.message.contains("no representa un número"),
+            "unexpected diagnostic for {value:?}: {}",
+            diagnostic.message
+        );
+    }
 }
 
 #[test]
