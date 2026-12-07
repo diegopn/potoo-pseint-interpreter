@@ -73,7 +73,7 @@ pub struct Step<'a> {
     pub column: usize,
     pub routine: &'a str,
     pub call_depth: usize,
-    pub(crate) variable_names: &'a [&'a str],
+    pub(crate) visit_variables: &'a dyn Fn(&mut dyn FnMut(&str)),
     pub(crate) inspect: &'a dyn Fn(&str, Option<&[i32]>) -> Option<Variable>,
 }
 
@@ -85,13 +85,14 @@ impl Step<'_> {
 
     /// Reads all currently visible scalar variables and arrays.
     pub fn variables(&self) -> Vec<(String, Variable)> {
-        self.variable_names
-            .iter()
-            .filter_map(|name| {
-                self.variable(name, None)
-                    .map(|value| ((*name).to_owned(), value))
-            })
-            .collect()
+        let mut variables = Vec::new();
+        let inspect = self.inspect;
+        (self.visit_variables)(&mut |name| {
+            if let Some(value) = inspect(name, None) {
+                variables.push((name.to_owned(), value));
+            }
+        });
+        variables
     }
 }
 

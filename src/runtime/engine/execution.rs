@@ -252,7 +252,11 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
         if !self.line_events_enabled {
             return Ok(());
         }
-        let variable_names = frame.keys().copied().collect::<Vec<_>>();
+        let visit_variables = |visit: &mut dyn FnMut(&str)| {
+            for name in frame.keys() {
+                visit(name);
+            }
+        };
         let inspect = |name: &str, subscript: Option<&[i32]>| {
             let address = frame.get(name.to_uppercase().as_str())?;
             let slot = address.slot.borrow();
@@ -289,7 +293,7 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
             column: at.column,
             routine: self.routine,
             call_depth: self.call_depth,
-            variable_names: &variable_names,
+            visit_variables: &visit_variables,
             inspect: &inspect,
         };
         self.host
