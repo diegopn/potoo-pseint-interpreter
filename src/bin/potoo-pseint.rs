@@ -21,6 +21,10 @@ struct Terminal {
 }
 
 impl Host for Terminal {
+    fn line_events_enabled(&self) -> bool {
+        false
+    }
+
     fn on_start(&mut self, output: &mut dyn Write) -> io::Result<()> {
         if !self.quiet {
             writeln!(output, "*** Ejecución Iniciada. ***")?;

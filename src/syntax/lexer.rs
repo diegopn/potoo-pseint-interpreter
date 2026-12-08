@@ -47,7 +47,10 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
     let mut at = Position { line: 1, column: 1 };
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     for (line, raw) in source.split('\n').enumerate() {
-        let mut chars = raw.trim_end_matches('\r').chars().enumerate().peekable();
+        let raw = raw.trim_end_matches('\r');
+        let content = raw.trim_end_matches(' ');
+        let trailing_spaces = raw.len() - content.len();
+        let mut chars = content.chars().enumerate().peekable();
         let mut spaced = false;
         while let Some((column, ch)) = chars.next() {
             at = Position {
@@ -157,7 +160,7 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>, Diagnostic> {
         }
         at = Position {
             line: line + 1,
-            column: raw.trim_end_matches('\r').chars().count() + 1,
+            column: content.chars().count() + trailing_spaces + 1,
         };
         tokens.push(Token {
             kind: Newline,

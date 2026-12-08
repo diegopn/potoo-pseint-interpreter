@@ -2,11 +2,13 @@
 
 //! Interpreter for PSeInt’s default command-line profile.
 
-mod builtins;
-mod check;
-mod lexer;
-mod parser;
+mod analysis;
 mod runtime;
+mod syntax;
+
+pub(crate) use analysis::check;
+pub(crate) use runtime::builtins;
+pub(crate) use syntax::{lexer, parser};
 
 use std::fmt;
 use std::io::{self, BufRead, Write};
@@ -71,7 +73,7 @@ pub struct Step<'a> {
     pub column: usize,
     pub routine: &'a str,
     pub call_depth: usize,
-    pub(crate) variable_names: &'a [String],
+    pub(crate) visit_variables: &'a dyn Fn(&mut dyn FnMut(&str)),
     pub(crate) inspect: &'a dyn Fn(&str, Option<&[i32]>) -> Option<Variable>,
 }
 
@@ -83,10 +85,14 @@ impl Step<'_> {
 
     /// Reads all currently visible scalar variables and arrays.
     pub fn variables(&self) -> Vec<(String, Variable)> {
-        self.variable_names
-            .iter()
-            .filter_map(|name| self.variable(name, None).map(|value| (name.clone(), value)))
-            .collect()
+        let mut variables = Vec::new();
+        let inspect = self.inspect;
+        (self.visit_variables)(&mut |name| {
+            if let Some(value) = inspect(name, None) {
+                variables.push((name.to_owned(), value));
+            }
+        });
+        variables
     }
 }
 
@@ -142,6 +148,12 @@ pub trait Host {
         Ok(())
     }
 
+    /// Whether execution should build and report source-line events. Read once per run.
+    /// Defaults to `true` for hosts that use [`Host::on_line`].
+    fn line_events_enabled(&self) -> bool {
+        true
+    }
+
     /// Provides the initial seed for `Azar` and `Aleatorio`.
     fn random_seed(&mut self) -> u32 {
         SystemTime::now()
@@ -165,7 +177,11 @@ fn read_line_utf8_or_latin1(input: &mut dyn BufRead, line: &mut String) -> io::R
 }
 
 struct Console;
-impl Host for Console {}
+impl Host for Console {
+    fn line_events_enabled(&self) -> bool {
+        false
+    }
+}
 
 /// Parses and checks a UTF-8 program, then executes it with console behavior.
 pub fn run(

@@ -1,4 +1,4 @@
-use std::io::{self, Cursor};
+use std::io::{self, Cursor, Write};
 
 use potoo_pseint_interpreter::{Host, Step, check, run, run_with_host};
 
@@ -87,6 +87,25 @@ fn check_reports_source_coordinates_for_invalid_structure() {
 }
 
 #[test]
+fn check_reports_the_source_position_when_control_flow_exceeds_the_nesting_limit() {
+    let mut source = String::from("Algoritmo Anidado\n");
+    for _ in 0..65 {
+        source.push_str("Si Verdadero Entonces\n");
+    }
+    source.push_str("Escribir 1\n");
+    for _ in 0..65 {
+        source.push_str("FinSi\n");
+    }
+    source.push_str("FinAlgoritmo\n");
+
+    let diagnostic = check(&source).expect_err("excessive block nesting should be rejected");
+
+    assert!(diagnostic.message.contains("límite de anidamiento"));
+    assert!(diagnostic.line > 0);
+    assert!(diagnostic.column > 0);
+}
+
+#[test]
 fn convertir_a_numero_rejects_a_decimal_point_without_digits() {
     let source = "Algoritmo Demo\nEscribir ConvertirANumero(\".\")\nFinAlgoritmo";
     let mut input = Cursor::new(Vec::new());
@@ -95,6 +114,25 @@ fn convertir_a_numero_rejects_a_decimal_point_without_digits() {
     let diagnostic = run(source, &mut input, &mut output).unwrap_err();
 
     assert!(diagnostic.message.contains("no representa un número"));
+}
+
+#[test]
+fn convertir_a_numero_rejects_incomplete_or_malformed_decimal_strings() {
+    for value in ["", "e1", "1e", "1e+", "--1", "1.2.3"] {
+        let source =
+            format!("Algoritmo Demo\nEscribir ConvertirANumero(\"{value}\")\nFinAlgoritmo");
+        let mut input = Cursor::new(Vec::new());
+        let mut output = Vec::new();
+
+        let diagnostic = run(&source, &mut input, &mut output)
+            .expect_err("malformed decimal text should be rejected");
+
+        assert!(
+            diagnostic.message.contains("no representa un número"),
+            "unexpected diagnostic for {value:?}: {}",
+            diagnostic.message
+        );
+    }
 }
 
 #[test]
@@ -107,4 +145,63 @@ fn default_host_decodes_latin1_runtime_input_as_unicode() {
     run(source, &mut input, &mut output).unwrap();
 
     assert_eq!(String::from_utf8(output).unwrap(), "> niño\n");
+}
+
+#[test]
+fn output_flushes_once_after_a_statement_with_multiple_expressions() {
+    #[derive(Default)]
+    struct CountingWriter {
+        bytes: Vec<u8>,
+        flushes: usize,
+    }
+
+    impl Write for CountingWriter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.flushes += 1;
+            Ok(())
+        }
+    }
+
+    let source = "Algoritmo Salida\nEscribir 1, \":\", 2, \":\", 3, \":\", 4\nFinAlgoritmo";
+    let mut input = Cursor::new(Vec::new());
+    let mut output = CountingWriter::default();
+
+    run(source, &mut input, &mut output).unwrap();
+
+    assert_eq!(output.bytes, b"1:2:3:4\n");
+    assert_eq!(output.flushes, 1);
+}
+
+#[test]
+fn disabled_line_events_skip_snapshot_work() {
+    #[derive(Default)]
+    struct SilentHost {
+        callbacks: usize,
+    }
+
+    impl Host for SilentHost {
+        fn line_events_enabled(&self) -> bool {
+            false
+        }
+
+        fn on_line(&mut self, _step: &Step<'_>) -> io::Result<()> {
+            self.callbacks += 1;
+            Ok(())
+        }
+    }
+
+    let source = "Algoritmo SinEventos\ntotal <- 0\nMientras total < 3 Hacer\ntotal <- total + 1\nFin Mientras\nEscribir total\nFinAlgoritmo";
+    let mut input = Cursor::new(Vec::new());
+    let mut output = Vec::new();
+    let mut host = SilentHost::default();
+
+    run_with_host(source, &mut input, &mut output, &mut host).unwrap();
+
+    assert_eq!(host.callbacks, 0);
+    assert_eq!(String::from_utf8(output).unwrap(), "3\n");
 }
