@@ -32,6 +32,8 @@ Practice Spanish algorithm pseudocode with the pinned PSeInt default profile.
 
 PSeInt is a pseudolanguage for expressing algorithms in Spanish. This interpreter targets the original version 20220506 and its `<predeterminado>` profile.
 
+[Potoo IDE v0.4.0](https://github.com/diegopn/potoo-ide/releases/tag/v0.4.0) includes this interpreter for `.psc` files. The desktop IDE and this repository’s standalone command-line runner are distributed separately. The commands below are for the standalone runner.
+
 ## Original language references
 
 - [PSeInt official website](https://pseint.sourceforge.net/)
