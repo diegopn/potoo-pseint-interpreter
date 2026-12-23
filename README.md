@@ -243,6 +243,16 @@ FinAlgoritmo
 
 For IDE integration, implement `Host` and call `run_with_host`. The host receives `on_line` callbacks before statements execute; `Step::variable` reads current scalar or array values. Override input, console clearing, waits, random seeding, or execution callbacks to match the embedding environment. The built-in `run` entry point uses the default console host.
 
+During `on_line`, use `step.variables()` to list the current invocation's
+variables. Arrays report their dimensions without copying their elements.
+For an expanded array, call `step.variable(name, Some(&[row, column]))` with
+one-based indices matching its dimensions. An invalid index or unknown name
+returns `None`; an uninitialized element has a `None` value. References expose
+the current referenced value, and a reference to an element behaves as a
+scalar. Inspect only the elements needed for the view. The borrowed `Step`
+is valid only inside the callback; retain owned names and values if needed
+after it returns. Use the host's callback to pause or cancel execution.
+
 ## License
 
 This project is licensed under [GPL-3.0-or-later](LICENSE).

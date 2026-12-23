@@ -1,11 +1,13 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::io::{self, Cursor};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use potoo_pseint_interpreter::{Host, Step, run_with_host};
 
 static TRACK_ALLOCATIONS: AtomicBool = AtomicBool::new(false);
 static ALLOCATION_COUNT: AtomicUsize = AtomicUsize::new(0);
+static TRACKING_LOCK: Mutex<()> = Mutex::new(());
 
 struct CountingAllocator;
 
@@ -74,6 +76,7 @@ fn run_and_count(events: bool) -> (usize, usize) {
 
 #[test]
 fn line_events_do_not_allocate_variable_lists_unless_the_host_requests_them() {
+    let _guard = TRACKING_LOCK.lock().unwrap();
     let (without_events, no_callbacks) = run_and_count(false);
     let (with_events, callbacks) = run_and_count(true);
 
@@ -83,5 +86,36 @@ fn line_events_do_not_allocate_variable_lists_unless_the_host_requests_them() {
     assert!(
         extra_allocations < callbacks / 2,
         "{callbacks} uninspected line events added {extra_allocations} allocations"
+    );
+}
+
+#[test]
+fn inspecting_one_element_does_not_copy_a_populated_array() {
+    struct Inspector {
+        allocations: Option<usize>,
+    }
+
+    impl Host for Inspector {
+        fn on_line(&mut self, step: &Step<'_>) -> io::Result<()> {
+            if step.line == 6 {
+                ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+                TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+                let element = step.variable("valores", Some(&[1234]));
+                TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+                self.allocations = Some(ALLOCATION_COUNT.load(Ordering::Relaxed));
+                assert_eq!(element.unwrap().value.as_deref(), Some("1234"));
+            }
+            Ok(())
+        }
+    }
+
+    let _guard = TRACKING_LOCK.lock().unwrap();
+    let source = "Algoritmo Demo\nDimension valores[20000]\nPara i <- 1 Hasta 20000 Hacer\nvalores[i] <- i\nFinPara\nEscribir valores[1234]\nFinAlgoritmo";
+    let mut host = Inspector { allocations: None };
+    run_with_host(source, &mut Cursor::new([]), &mut io::sink(), &mut host).unwrap();
+    let allocations = host.allocations.expect("inspection callback");
+    assert!(
+        allocations < 32,
+        "single element lookup used {allocations} allocations"
     );
 }

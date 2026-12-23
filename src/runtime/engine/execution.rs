@@ -262,6 +262,9 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
             let slot = address.slot.borrow();
             let (value, dimensions) = if let Some(array) = &slot.array {
                 if let Some(index) = &address.index {
+                    if subscript.is_some() {
+                        return None;
+                    }
                     (array.values.get(index.as_ref()), Vec::new())
                 } else if let Some(index) = subscript {
                     if index.len() != array.dimensions.len()

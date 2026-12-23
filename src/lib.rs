@@ -78,7 +78,13 @@ pub struct Step<'a> {
 }
 
 impl Step<'_> {
-    /// Reads a variable or an array element using the original one-based indices.
+    /// Reads a variable or an array element using one-based indices.
+    ///
+    /// Returns `None` for an unknown name or an invalid subscript. Without a
+    /// subscript, an array reports its dimensions; an uninitialized element
+    /// has a `None` value. A reference to an element behaves as a scalar.
+    /// The step and its borrowed runtime state are available only during
+    /// [`Host::on_line`]. Returned values are owned snapshots.
     pub fn variable(&self, name: &str, index: Option<&[i32]>) -> Option<Variable> {
         (self.inspect)(name, index)
     }

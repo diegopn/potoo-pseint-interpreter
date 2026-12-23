@@ -70,6 +70,7 @@ The integration-test files currently present are:
 - `tests/conformance.rs`
 - `tests/host_allocations.rs`
 - `tests/runtime.rs`
+- `tests/step_inspection.rs`
 - `tests/workflows.rs`
 
 Use unit tests for local helpers and integration tests for language-visible behavior. CLI tests should cover argument handling, input/output and exit codes. Conformance tests should capture documented language semantics; performance tests should measure behavior without fragile wall-clock assertions. Before merging a structural change, run `cargo fmt --all -- --check` and `cargo test --locked --offline` from this crate root.
