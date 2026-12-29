@@ -68,7 +68,10 @@ pub(crate) fn evaluate(
             if name == "ASEN" { x.asin() } else { x.acos() }
         }
         "TRUNC" => f64::from(trunc(number(0)?)),
-        "REDON" => f64::from(number(0)?.round() as i32),
+        "REDON" => {
+            let x = number(0)?;
+            f64::from(machine_integer(x + if x < 0.0 { -0.5 } else { 0.5 }))
+        }
         "AZAR" => {
             let bound = number(0)? as i32;
             if bound <= 0 {
@@ -147,43 +150,46 @@ pub(crate) fn display_number(value: f64) -> String {
 pub(crate) fn decimal(text: &str) -> Option<f64> {
     let bytes = text.as_bytes();
     let mut cursor = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
-    let mut mantissa_digits = 0;
+    let mut digits = 0;
     while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
         cursor += 1;
-        mantissa_digits += 1;
+        digits += 1;
     }
     if bytes.get(cursor) == Some(&b'.') {
         cursor += 1;
         while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
             cursor += 1;
-            mantissa_digits += 1;
+            digits += 1;
         }
     }
-    if mantissa_digits == 0 {
+    if cursor != bytes.len() {
         return None;
     }
-    if matches!(bytes.get(cursor), Some(b'e' | b'E')) {
-        cursor += 1;
-        if matches!(bytes.get(cursor), Some(b'+' | b'-')) {
-            cursor += 1;
-        }
-        let exponent_start = cursor;
-        while bytes.get(cursor).is_some_and(u8::is_ascii_digit) {
-            cursor += 1;
-        }
-        if cursor == exponent_start {
-            return None;
-        }
+    if digits == 0 {
+        Some(0.0)
+    } else {
+        text.parse().ok()
     }
-    (cursor == bytes.len()).then(|| text.parse().ok()).flatten()
+}
+
+// The pinned Linux x86_64 reference returns INT_MIN for invalid conversions.
+fn machine_integer(number: f64) -> i32 {
+    let whole = number.trunc();
+    if (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&whole) {
+        whole as i32
+    } else {
+        i32::MIN
+    }
 }
 
 pub(crate) fn trunc(number: f64) -> i32 {
-    let whole = number as i32;
-    if f64::from(whole) + 1.0 - number < 1e-11 {
-        whole.saturating_add(1)
-    } else if f64::from(whole) - 1.0 - number > -1e-11 {
-        whole.saturating_sub(1)
+    let whole = machine_integer(number);
+    let next = whole.wrapping_add(1);
+    let previous = whole.wrapping_sub(1);
+    if f64::from(next) - number < 1e-11 {
+        next
+    } else if f64::from(previous) - number > -1e-11 {
+        previous
     } else {
         whole
     }

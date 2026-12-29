@@ -9,7 +9,7 @@ use crate::check::Types;
 use crate::parser::{
     Expr, Expression, Line, Name, Op, Passage, Place, Program, Statement, Type, TypeSet, Value,
 };
-use crate::{CallSite, Diagnostic, Host, MAX_NESTING, Position, Step, Variable};
+use crate::{CallSite, Diagnostic, Host, MAX_NESTING, Position, Step, Subscript, Variable};
 
 pub(crate) fn execute<'a>(
     program: &Program<'a>,
@@ -18,7 +18,8 @@ pub(crate) fn execute<'a>(
     output: &mut impl Write,
     host: &mut impl Host,
 ) -> Result<(), Diagnostic> {
-    let random = Random::new(host.random_seed());
+    let mut random = Random::new(host.random_seed());
+    seed::advance(program, &mut random);
     let routine_indices = program
         .routines
         .iter()
@@ -193,6 +194,7 @@ mod expressions;
 mod io;
 mod numbers;
 mod operators;
+mod seed;
 mod types;
 mod values;
 

@@ -688,7 +688,26 @@ impl<'a> Parser<'a> {
         let binary = |op, left, right| {
             Expr::new(Expression::Binary(op, Box::new(left), Box::new(right)), at)
         };
-        let condition = if self.any_word(&["ENTERO", "ENTERA"]) {
+        // The reference matches unary colloquial words only before a space.
+        // A closing parenthesis immediately after the word leaves a generic ES.
+        let unspaced_unary = matches!(
+            &self.current().kind,
+            Kind::Word(word) if matches!(
+                word.as_str(),
+                "ENTERO" | "ENTERA" | "PAR" | "IMPAR" | "POSITIVO" | "POSITIVA"
+                    | "NEGATIVO" | "NEGATIVA" | "CERO"
+            )
+        ) && self.tokens.get(self.index + 1).is_some_and(|next| {
+            !next.spaced
+                && !matches!(
+                    next.kind,
+                    Kind::Comma | Kind::Semicolon | Kind::Newline | Kind::Eof
+                )
+        });
+        let condition = if unspaced_unary {
+            let right = self.infix(3, context)?;
+            binary(Op::Eq, left, right)
+        } else if self.any_word(&["ENTERO", "ENTERA"]) {
             Expr::new(Expression::IsInteger(Box::new(left)), at)
         } else if self.word("PAR") {
             binary(Op::Eq, binary(Op::Mod, left, number(2.0))?, number(0.0))

@@ -247,7 +247,7 @@ fn seeded_random_draws_match_the_linux_reference_sequence() {
 
     run_with_host(source, &mut input, &mut output, &mut SeedOne).unwrap();
 
-    assert_eq!(String::from_utf8(output).unwrap(), "83 -6 77\n");
+    assert_eq!(String::from_utf8(output).unwrap(), "15 -2 35\n");
 }
 
 #[test]

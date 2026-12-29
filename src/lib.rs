@@ -74,7 +74,12 @@ pub struct Step<'a> {
     pub routine: &'a str,
     pub call_depth: usize,
     pub(crate) visit_variables: &'a dyn Fn(&mut dyn FnMut(&str)),
-    pub(crate) inspect: &'a dyn Fn(&str, Option<&[i32]>) -> Option<Variable>,
+    pub(crate) inspect: &'a dyn Fn(&str, Option<Subscript<'_>>) -> Option<Variable>,
+}
+
+pub(crate) enum Subscript<'a> {
+    Integer(&'a [i32]),
+    Key(&'a [&'a str]),
 }
 
 impl Step<'_> {
@@ -86,7 +91,16 @@ impl Step<'_> {
     /// The step and its borrowed runtime state are available only during
     /// [`Host::on_line`]. Returned values are owned snapshots.
     pub fn variable(&self, name: &str, index: Option<&[i32]>) -> Option<Variable> {
-        (self.inspect)(name, index)
+        (self.inspect)(name, index.map(Subscript::Integer))
+    }
+
+    /// Reads a stored array element by its exact displayed subscript keys.
+    ///
+    /// Keys such as `"1"`, `"1.5"`, and `"01"` can identify different elements.
+    /// Returns `None` for a missing element, unknown name, or non-array variable.
+    /// A reference to an element behaves as a scalar.
+    pub fn variable_by_key(&self, name: &str, keys: &[&str]) -> Option<Variable> {
+        (self.inspect)(name, Some(Subscript::Key(keys)))
     }
 
     /// Reads all currently visible scalar variables and arrays.
@@ -160,7 +174,8 @@ pub trait Host {
         true
     }
 
-    /// Provides the initial seed for `Azar` and `Aleatorio`.
+    /// Provides the initial seed for `Azar` and `Aleatorio`. The sequence follows
+    /// the Linux reference, including draws made during syntax checking.
     fn random_seed(&mut self) -> u32 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)

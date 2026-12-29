@@ -36,18 +36,18 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                 _ => Err(bad_type()),
             },
             Some(ty @ (Type::Integer | Type::Real)) => {
+                let number = Value::input_number(text).ok_or_else(bad_type)?;
                 if ty == Type::Integer && line.contains('.') {
                     return Err(
                         at.error("No coinciden los tipos, el valor ingresado debe ser un entero.")
                     );
                 }
-                decimal(line).map(Value::Number).ok_or_else(bad_type)
+                Ok(Value::Number(number))
             }
             Some(Type::Text) => Ok(Value::Text(text.to_owned())),
             None => {
                 let possible = match text {
-                    "" => TypeSet::ANY,
-                    "VERDADERO" | "FALSO" => TypeSet::TEXT_OR_LOGIC,
+                    "" | "VERDADERO" | "FALSO" => TypeSet::ANY,
                     text if decimal(text).is_some() => TypeSet::TEXT_OR_NUMBER,
                     _ => TypeSet::TEXT,
                 };

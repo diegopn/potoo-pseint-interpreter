@@ -62,6 +62,14 @@ fn step_inspects_arrays_and_references_without_changing_execution() {
                         .as_deref(),
                     Some("7")
                 );
+                assert_eq!(
+                    step.variable_by_key("arreglo", &["2", "3"])
+                        .unwrap()
+                        .value
+                        .as_deref(),
+                    Some("7")
+                );
+                assert!(step.variable_by_key("elemento", &["2", "3"]).is_none());
             }
             Ok(())
         }
@@ -76,4 +84,45 @@ fn step_inspects_arrays_and_references_without_changing_execution() {
     run_with_host(source, &mut Cursor::new([]), &mut output, &mut host).unwrap();
     assert!(host.inspected_main && host.inspected_routine);
     assert_eq!(output, b"8\n8:4\n");
+}
+
+#[test]
+fn step_reads_exact_array_keys_without_collapsing_fractional_or_textual_indices() {
+    struct Inspector {
+        inspected: bool,
+    }
+
+    impl Host for Inspector {
+        fn on_line(&mut self, step: &Step<'_>) -> io::Result<()> {
+            if step.line == 7 {
+                self.inspected = true;
+                assert_eq!(
+                    step.variable("datos", Some(&[1])).unwrap().value.as_deref(),
+                    Some("10")
+                );
+                for (key, expected) in [("1", "10"), ("1.5", "20"), ("01", "30")] {
+                    assert_eq!(
+                        step.variable_by_key("datos", &[key])
+                            .unwrap()
+                            .value
+                            .as_deref(),
+                        Some(expected),
+                        "{key}"
+                    );
+                }
+                assert!(step.variable_by_key("datos", &["1.50"]).is_none());
+                assert!(step.variable_by_key("datos", &["1", "2"]).is_none());
+                assert!(step.variable_by_key("i", &["1"]).is_none());
+                assert!(step.variable_by_key("missing", &["1"]).is_none());
+            }
+            Ok(())
+        }
+    }
+
+    let source = "Algoritmo Claves\nDimension datos[2]\ndatos[1] <- 10\ndatos[1.5] <- 20\nLeer i\ndatos[i] <- 30\nEscribir datos[1], \":\", datos[1.5], \":\", datos[i]\nFinAlgoritmo";
+    let mut host = Inspector { inspected: false };
+    let mut output = Vec::new();
+    run_with_host(source, &mut Cursor::new(b"01\n"), &mut output, &mut host).unwrap();
+    assert!(host.inspected);
+    assert_eq!(output, b"> 10:20:30\n");
 }

@@ -253,6 +253,10 @@ scalar. Inspect only the elements needed for the view. The borrowed `Step`
 is valid only inside the callback; retain owned names and values if needed
 after it returns. Use the host's callback to pause or cancel execution.
 
+Array keys can also preserve fractional or textual indices, such as `1.5` and
+`01`. Use `step.variable_by_key(name, &["1.5"])` to read a stored element by
+its exact displayed key. It returns `None` when the key is absent.
+
 ## License
 
 This project is licensed under [GPL-3.0-or-later](LICENSE).

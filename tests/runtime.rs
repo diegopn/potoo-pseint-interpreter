@@ -106,33 +106,19 @@ fn check_reports_the_source_position_when_control_flow_exceeds_the_nesting_limit
 }
 
 #[test]
-fn convertir_a_numero_rejects_a_decimal_point_without_digits() {
-    let source = "Algoritmo Demo\nEscribir ConvertirANumero(\".\")\nFinAlgoritmo";
-    let mut input = Cursor::new(Vec::new());
-    let mut output = Vec::new();
-
-    let diagnostic = run(source, &mut input, &mut output).unwrap_err();
-
-    assert!(diagnostic.message.contains("no representa un número"));
-}
-
-#[test]
-fn convertir_a_numero_rejects_incomplete_or_malformed_decimal_strings() {
-    for value in ["", "e1", "1e", "1e+", "--1", "1.2.3"] {
+fn convertir_a_numero_matches_the_reference_decimal_format() {
+    for value in ["1e2", "e1", "1e", "1e+", "--1", "1.2.3", " 1"] {
         let source =
             format!("Algoritmo Demo\nEscribir ConvertirANumero(\"{value}\")\nFinAlgoritmo");
         let mut input = Cursor::new(Vec::new());
         let mut output = Vec::new();
-
-        let diagnostic = run(&source, &mut input, &mut output)
-            .expect_err("malformed decimal text should be rejected");
-
-        assert!(
-            diagnostic.message.contains("no representa un número"),
-            "unexpected diagnostic for {value:?}: {}",
-            diagnostic.message
-        );
+        let diagnostic = run(&source, &mut input, &mut output).unwrap_err();
+        assert!(diagnostic.message.contains("no representa un número"));
     }
+    let source = "Algoritmo Demo\nEscribir ConvertirANumero(\"\"), \":\", ConvertirANumero(\".\"), \":\", ConvertirANumero(\"-\"), \":\", ConvertirANumero(\"-12.5\")\nFinAlgoritmo";
+    let mut output = Vec::new();
+    run(source, &mut Cursor::new(Vec::new()), &mut output).unwrap();
+    assert_eq!(String::from_utf8(output).unwrap(), "0:0:0:-12.5\n");
 }
 
 #[test]
@@ -204,4 +190,75 @@ fn disabled_line_events_skip_snapshot_work() {
 
     assert_eq!(host.callbacks, 0);
     assert_eq!(String::from_utf8(output).unwrap(), "3\n");
+}
+
+#[test]
+fn declaration_after_read_of_an_uninitialized_variable_is_rejected() {
+    let source = "Algoritmo prueba\nEscribir a\nDefinir a Como Entero\nFinAlgoritmo";
+    let mut output = Vec::new();
+    let error = run(source, &mut Cursor::new(""), &mut output).unwrap_err();
+    assert!(error.message.contains("ya estaba definida"));
+}
+
+#[test]
+fn read_values_follow_reference_classification() {
+    // PSeInt 20220506, default profile, Linux. Values were checked with --noinput.
+    let cases = [
+        ("Real", "01", "1"),
+        ("Real", "1.0", "1"),
+        ("Real", "1.5", "1.5"),
+        ("Real", "+", "0"),
+        ("Real", "-.", "0"),
+        ("Real", "", "0"),
+        ("Real", "verdadero", "0"),
+        ("Entero", "falso", "0"),
+        ("Entero", "2147483648", "2147483648"),
+        ("Entero", "-2147483649", "-2147483649"),
+        ("Logico", "V", "VERDADERO"),
+        ("Logico", "0", "FALSO"),
+        ("Caracter", "01", "01"),
+        ("Caracter", "1e2", "1e2"),
+    ];
+    for (ty, input, expected) in cases {
+        let source =
+            format!("Algoritmo Prueba\nDefinir x Como {ty}\nLeer x\nEscribir x\nFinAlgoritmo");
+        let mut output = Vec::new();
+        run(&source, &mut Cursor::new(format!("{input}\n")), &mut output).unwrap();
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            format!("> {expected}\n"),
+            "{ty}, {input:?}"
+        );
+    }
+}
+
+#[test]
+fn read_values_respect_context_and_report_invalid_numeric_input() {
+    let inferred = "Algoritmo Prueba\nLeer x\nEscribir x + 1\nFinAlgoritmo";
+    for (input, expected) in [("01", "2"), ("verdadero", "1"), ("falso", "1")] {
+        let mut output = Vec::new();
+        run(
+            inferred,
+            &mut Cursor::new(format!("{input}\n")),
+            &mut output,
+        )
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            format!("> {expected}\n")
+        );
+    }
+
+    let integer = "Algoritmo Prueba\nDefinir x Como Entero\nLeer x\nEscribir x\nFinAlgoritmo";
+    for input in ["1e2", "abc.", "1.2.3", " 1"] {
+        let error = run(
+            integer,
+            &mut Cursor::new(format!("{input}\n")),
+            &mut Vec::new(),
+        )
+        .unwrap_err();
+        assert_eq!(error.message, "No coinciden los tipos.", "{input:?}");
+    }
+    let error = run(integer, &mut Cursor::new("1.0\n"), &mut Vec::new()).unwrap_err();
+    assert!(error.message.contains("debe ser un entero"));
 }

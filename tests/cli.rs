@@ -5,7 +5,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
-const CLI: &str = env!("CARGO_BIN_EXE_potoo-pseint");
+fn cli() -> std::ffi::OsString {
+    std::env::var_os("POTOO_PSEINT_TEST_BINARY")
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_potoo-pseint").into())
+}
 
 struct ProgramDirectory(std::path::PathBuf);
 
@@ -38,7 +41,7 @@ impl Drop for ProgramDirectory {
 }
 
 fn run(arguments: &[&str], path: &std::path::Path) -> Output {
-    Command::new(CLI)
+    Command::new(cli())
         .args(arguments)
         .arg(path)
         .output()
@@ -47,7 +50,7 @@ fn run(arguments: &[&str], path: &std::path::Path) -> Output {
 
 #[test]
 fn help_prints_the_supported_command_line_options() {
-    let output = Command::new(CLI).arg("--help").output().unwrap();
+    let output = Command::new(cli()).arg("--help").output().unwrap();
 
     assert!(output.status.success());
     let usage = String::from_utf8(output.stdout).unwrap();
@@ -118,7 +121,7 @@ fn cli_decodes_latin1_runtime_input_as_unicode() {
     let path = directory.write(
         "Algoritmo Eco\nDefinir texto Como Caracter\nLeer texto\nEscribir texto\nFinAlgoritmo",
     );
-    let mut child = Command::new(CLI)
+    let mut child = Command::new(cli())
         .args(["--nouser"])
         .arg(path)
         .stdin(Stdio::piped())
