@@ -60,13 +60,25 @@ pub struct EditorLineAnalysis {
 
 fn symbol(item: SourceSymbol) -> EditorSymbol {
     let type_name = item.type_name.unwrap_or_else(|| {
-        if item.dimensions.is_empty() { "?".to_owned() } else { "não especificado".to_owned() }
+        if item.dimensions.is_empty() {
+            "?".to_owned()
+        } else {
+            "não especificado".to_owned()
+        }
     });
     EditorSymbol {
-        name: item.name, type_name, is_constant: false, by_reference: item.by_reference,
-        dimensions: item.dimensions.into_iter().map(|upper_bound| EditorDimension {
-            lower_bound: Some(1), upper_bound,
-        }).collect(),
+        name: item.name,
+        type_name,
+        is_constant: false,
+        by_reference: item.by_reference,
+        dimensions: item
+            .dimensions
+            .into_iter()
+            .map(|upper_bound| EditorDimension {
+                lower_bound: Some(1),
+                upper_bound,
+            })
+            .collect(),
         initializer: None,
     }
 }
@@ -88,13 +100,23 @@ pub fn editor_line(source: &str, line: usize) -> Option<EditorLineAnalysis> {
     };
     let call = if matches!(construct, EditorConstruct::Call | EditorConstruct::Input) {
         info.name.clone().map(|member| EditorCall {
-            receiver: None, member, arguments: call_arguments(source, info.line, info.column),
+            receiver: None,
+            member,
+            arguments: call_arguments(source, info.line, info.column),
             library: None,
         })
-    } else { None };
+    } else {
+        None
+    };
     Some(EditorLineAnalysis {
-        line: info.line, column: info.column, recovered: info.recovered, construct,
-        name: info.name, return_type: None, parameters: info.parameters.into_iter().map(symbol).collect(),
-        variables: info.variables.into_iter().map(symbol).collect(), call,
+        line: info.line,
+        column: info.column,
+        recovered: info.recovered,
+        construct,
+        name: info.name,
+        return_type: None,
+        parameters: info.parameters.into_iter().map(symbol).collect(),
+        variables: info.variables.into_iter().map(symbol).collect(),
+        call,
     })
 }

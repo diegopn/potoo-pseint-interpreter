@@ -8,7 +8,9 @@ pub use constant_conditions::{ConstantCondition, constant_conditions};
 pub const ASSIGNMENT_OPERATOR: &str = "<-";
 
 mod editor_line;
-pub use editor_line::{EditorCall, EditorConstruct, EditorDimension, EditorLineAnalysis, EditorSymbol, editor_line};
+pub use editor_line::{
+    EditorCall, EditorConstruct, EditorDimension, EditorLineAnalysis, EditorSymbol, editor_line,
+};
 mod editor_tokens;
 pub use editor_tokens::{EditorToken, EditorTokenKind, editor_tokens};
 mod editor_expression;

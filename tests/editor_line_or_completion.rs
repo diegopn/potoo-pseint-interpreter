@@ -1,4 +1,4 @@
-use potoo_pseint_interpreter::{editor_line, EditorConstruct};
+use potoo_pseint_interpreter::{EditorConstruct, editor_line};
 
 #[test]
 fn projects_native_line_information_and_recovered_fragments() {

@@ -17,7 +17,10 @@ pub enum EditorTokenKind {
 /// Returns native tokens for highlighting, including from incomplete source.
 /// Comments and literals are omitted. Cancellation returns None.
 pub fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<EditorToken>> {
-    use crate::syntax::{keywords, lexer::{Kind, lex_for_highlight}};
+    use crate::syntax::{
+        keywords,
+        lexer::{Kind, lex_for_highlight},
+    };
     let tokens = lex_for_highlight(source, cancelled)?;
     let chars: Vec<_> = source.chars().collect();
     let mut starts = vec![usize::from(source.starts_with('\u{feff}'))];
@@ -34,7 +37,9 @@ pub fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<E
         if cancelled() {
             return None;
         }
-        let Some(&line_start) = starts.get(token.at.line.saturating_sub(1)) else { continue };
+        let Some(&line_start) = starts.get(token.at.line.saturating_sub(1)) else {
+            continue;
+        };
         let start = line_start + token.at.column.saturating_sub(1);
         let end = line_start + token.end_column.saturating_sub(1);
         let kind = match token.kind {
@@ -42,11 +47,17 @@ pub fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<E
             Kind::Word(word) if keywords::is_keyword(&word) => EditorTokenKind::Keyword,
             Kind::Word(_) => EditorTokenKind::Identifier,
             Kind::And | Kind::Or | Kind::Not | Kind::Mod
-                if chars.get(start).is_some_and(|c| c.is_alphabetic()) => EditorTokenKind::Keyword,
+                if chars.get(start).is_some_and(|c| c.is_alphabetic()) =>
+            {
+                EditorTokenKind::Keyword
+            }
             _ => continue,
         };
         if start < end && end <= chars.len() {
-            result.push(EditorToken { range: start..end, kind });
+            result.push(EditorToken {
+                range: start..end,
+                kind,
+            });
         }
     }
     (!cancelled()).then_some(result)

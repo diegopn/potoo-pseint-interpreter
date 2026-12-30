@@ -501,11 +501,19 @@ impl<'a> Parser<'a> {
             Statement::Dimension(arrays)
         } else if self.word(kw::LEER) {
             let mut targets = Vec::new();
-            while !(self.editor && matches!(self.current().kind, Kind::Newline | Kind::Eof | Kind::Semicolon)) {
+            while !(self.editor
+                && matches!(
+                    self.current().kind,
+                    Kind::Newline | Kind::Eof | Kind::Semicolon
+                ))
+            {
                 let name = self.name()?;
                 targets.push(self.place(name)?);
-                if self.editor && self.current().kind == Kind::Comma
-                    && self.tokens.get(self.index + 1).is_some_and(|t| matches!(t.kind, Kind::Newline | Kind::Eof | Kind::Semicolon))
+                if self.editor
+                    && self.current().kind == Kind::Comma
+                    && self.tokens.get(self.index + 1).is_some_and(|t| {
+                        matches!(t.kind, Kind::Newline | Kind::Eof | Kind::Semicolon)
+                    })
                 {
                     self.index += 1;
                     break;
@@ -519,7 +527,11 @@ impl<'a> Parser<'a> {
             Statement::Read(targets)
         } else if self.any_word(&[kw::ESCRIBIR, kw::IMPRIMIR, kw::MOSTRAR, kw::INFORMAR]) {
             let mut newline = !self.no_newline();
-            let mut values = if self.editor && matches!(self.current().kind, Kind::Newline | Kind::Eof | Kind::Semicolon) {
+            let mut values = if self.editor
+                && matches!(
+                    self.current().kind,
+                    Kind::Newline | Kind::Eof | Kind::Semicolon
+                ) {
                 Vec::new()
             } else {
                 vec![self.infix(0, ExprContext::Output)?]
@@ -534,7 +546,12 @@ impl<'a> Parser<'a> {
                 if self.no_newline() {
                     newline = false;
                 }
-                if self.editor && matches!(self.current().kind, Kind::Newline | Kind::Eof | Kind::Semicolon) {
+                if self.editor
+                    && matches!(
+                        self.current().kind,
+                        Kind::Newline | Kind::Eof | Kind::Semicolon
+                    )
+                {
                     break;
                 }
                 values.push(self.infix(0, ExprContext::Output)?);
@@ -618,7 +635,11 @@ impl<'a> Parser<'a> {
             } else {
                 let place = self.place(name)?;
                 if self.take(Kind::Assign) {
-                    let value = if self.editor && matches!(self.current().kind, Kind::Newline | Kind::Eof | Kind::Semicolon) {
+                    let value = if self.editor
+                        && matches!(
+                            self.current().kind,
+                            Kind::Newline | Kind::Eof | Kind::Semicolon
+                        ) {
                         Expr::new(Expression::Literal(Value::Empty), self.current().at)?
                     } else {
                         self.expr()?

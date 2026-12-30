@@ -22,15 +22,23 @@ fn integer_range(text: &str) -> Option<std::ops::Range<usize>> {
         if !matches!(token.kind, Kind::Number(_)) {
             continue;
         }
-        let line_start: usize = text.split_inclusive('\n')
-            .take(token.at.line.saturating_sub(1)).map(str::len).sum();
+        let line_start: usize = text
+            .split_inclusive('\n')
+            .take(token.at.line.saturating_sub(1))
+            .map(str::len)
+            .sum();
         let line = text.get(line_start..)?.split('\n').next()?;
         let Some((offset, _)) = line.char_indices().nth(token.at.column.saturating_sub(1)) else {
             continue;
         };
         let start = line_start + offset;
         let digits = text[start..].bytes().take_while(u8::is_ascii_digit).count();
-        if digits == 0 || matches!(text.as_bytes().get(start + digits), Some(b'.' | b'e' | b'E')) {
+        if digits == 0
+            || matches!(
+                text.as_bytes().get(start + digits),
+                Some(b'.' | b'e' | b'E')
+            )
+        {
             continue;
         }
         if text[start..start + digits].parse::<i64>().is_ok() {
@@ -59,13 +67,22 @@ impl<'a> LineText<'a> {
             .iter()
             .position(|t| (t.at.line, t.at.column) == (line, column))?;
         let remaining = &tokens[start..];
-        let tokens = remaining.iter().take_while(|t| {
-            t.at.line == line && !matches!(t.kind, Kind::Newline | Kind::Semicolon | Kind::Eof)
-        }).collect::<Vec<_>>();
-        let end_column = remaining.get(tokens.len())
+        let tokens = remaining
+            .iter()
+            .take_while(|t| {
+                t.at.line == line && !matches!(t.kind, Kind::Newline | Kind::Semicolon | Kind::Eof)
+            })
+            .collect::<Vec<_>>();
+        let end_column = remaining
+            .get(tokens.len())
             .filter(|t| t.at.line == line)
             .map(|t| t.at.column.saturating_sub(1))
-            .unwrap_or_else(|| masked.lines().nth(line - 1).map_or(0, |s| s.chars().count()));
+            .unwrap_or_else(|| {
+                masked
+                    .lines()
+                    .nth(line - 1)
+                    .map_or(0, |s| s.chars().count())
+            });
         Some(Self {
             original: original.lines().nth(line - 1)?,
             masked: masked.lines().nth(line - 1)?,
@@ -106,7 +123,9 @@ impl<'a> LineText<'a> {
 /// Incomplete programs may be inspected. Unsupported constructs return None.
 pub fn editor_expression(source: &str, line: usize, column: usize) -> Option<EditorExpression> {
     let tokens = lexer::lex(source).ok()?;
-    let program = parser::parse(&tokens).or_else(|_| parser::parse_for_editor(&tokens)).ok()?;
+    let program = parser::parse(&tokens)
+        .or_else(|_| parser::parse_for_editor(&tokens))
+        .ok()?;
     let mut statements: Vec<_> = program.main.body.iter().collect();
     for routine in &program.routines {
         statements.extend(&routine.body);

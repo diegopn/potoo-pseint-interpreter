@@ -55,7 +55,8 @@ pub(crate) fn lex_with_regions(
 }
 
 pub(crate) fn lex_for_highlight(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<Token>> {
-    lex_with_options(source, |_, _, _, _| {}, cancelled, true).ok()
+    lex_with_options(source, |_, _, _, _| {}, cancelled, true)
+        .ok()
         .filter(|_| !cancelled())
 }
 
@@ -190,8 +191,15 @@ fn lex_with_options(
                 _ if recover => continue 'tokens,
                 c => return Err(at.error(format!("unsupported character {c:?}"))),
             };
-            let end_column = chars.peek().map_or_else(|| content.chars().count() + 1, |(column, _)| column + 1);
-            tokens.push(Token { kind, at, spaced, end_column });
+            let end_column = chars
+                .peek()
+                .map_or_else(|| content.chars().count() + 1, |(column, _)| column + 1);
+            tokens.push(Token {
+                kind,
+                at,
+                spaced,
+                end_column,
+            });
             spaced = false;
         }
         at = Position {
