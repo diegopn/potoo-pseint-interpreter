@@ -10,21 +10,51 @@ pub(crate) struct Builtin {
     pub params: &'static [Type],
 }
 
-pub(crate) fn signature(name: &str) -> Option<Builtin> {
-    let (result, params): (_, &[_]) = match name {
-        "PI" | "EULER" => (Real, &[]),
-        "RC" | "RAIZ" | "ABS" | "LN" | "EXP" | "SEN" | "ASEN" | "COS" | "ACOS" | "TAN" | "ATAN"
-        | "TRUNC" | "REDON" => (Real, &[Real]),
-        "AZAR" => (Real, &[Integer]),
-        "ALEATORIO" => (Real, &[Integer, Integer]),
-        "LONGITUD" | "CONVERTIRANUMERO" | "CONVERTIRANÚMERO" => (Real, &[Text]),
-        "CONVERTIRATEXTO" => (Text, &[Real]),
-        "SUBCADENA" => (Text, &[Text, Integer, Integer]),
-        "MAYUSCULAS" | "MAYÚSCULAS" | "MINUSCULAS" | "MINÚSCULAS" => (Text, &[Text]),
-        "CONCATENAR" => (Text, &[Text, Text]),
-        _ => return None,
+macro_rules! builtin_signatures {
+    ($( $($name:literal)|+ => ($result:ident, [$($param:ident),*]) ),+ $(,)?) => {
+        /// Names of the built-in functions and constants supported by this profile.
+        pub const BUILTIN_FUNCTIONS: &[&str] = &[$($($name,)+)+];
+
+        pub(crate) fn signature(name: &str) -> Option<Builtin> {
+            let (result, params): (Type, &'static [Type]) = match name {
+                $($($name)|+ => ($result, &[$($param),*]),)+
+                _ => return None,
+            };
+            Some(Builtin { result, params })
+        }
     };
-    Some(Builtin { result, params })
+}
+
+builtin_signatures! {
+    "PI" | "EULER" => (Real, []),
+    "RC" | "RAIZ" | "ABS" | "LN" | "EXP" | "SEN" | "ASEN" | "COS" | "ACOS" | "TAN" | "ATAN"
+        | "TRUNC" | "REDON" => (Real, [Real]),
+    "AZAR" => (Real, [Integer]),
+    "ALEATORIO" => (Real, [Integer, Integer]),
+    "LONGITUD" | "CONVERTIRANUMERO" | "CONVERTIRANÚMERO" => (Real, [Text]),
+    "CONVERTIRATEXTO" => (Text, [Real]),
+    "SUBCADENA" => (Text, [Text, Integer, Integer]),
+    "MAYUSCULAS" | "MAYÚSCULAS" | "MINUSCULAS" | "MINÚSCULAS" => (Text, [Text]),
+    "CONCATENAR" => (Text, [Text, Text]),
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::{BUILTIN_FUNCTIONS, signature};
+
+    #[test]
+    fn every_catalog_entry_has_a_unique_signature() {
+        let names = BUILTIN_FUNCTIONS
+            .iter()
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(names.len(), BUILTIN_FUNCTIONS.len());
+        assert!(
+            BUILTIN_FUNCTIONS
+                .iter()
+                .all(|name| signature(name).is_some())
+        );
+        assert!(signature("UNKNOWN").is_none());
+    }
 }
 
 pub(crate) fn evaluate(

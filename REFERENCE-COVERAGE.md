@@ -21,7 +21,7 @@ Normal tests use the recorded results without installing PSeInt. To verify the r
 PSEINT_REFERENCE=/path/to/pseint cargo test --locked --test reference_cases replay_pinned_reference -- --ignored
 ```
 
-E01 and E02 remain local syntax extensions. Their cases record both the reference rejection and the accepted local output. Error messages and exit codes differ between the two interpreters. The cases compare local diagnostic content and line numbers with the recorded reference classification.
+E01 scientific literals are rejected as in the reference. E02 rejects a signed operand immediately after a binary operator, as in the reference. Parenthesized signed operands remain valid. Error messages and exit codes differ between the two interpreters. The cases compare local diagnostic content and line numbers with the recorded reference classification.
 
 ## Sources
 

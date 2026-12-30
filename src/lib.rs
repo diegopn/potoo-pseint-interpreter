@@ -2,18 +2,24 @@
 
 //! Interpreter for PSeInt’s default command-line profile.
 
+mod constant_conditions;
+pub use constant_conditions::{ConstantCondition, constant_conditions};
 /// Canonical spelling of the assignment operator for source presentation.
 pub const ASSIGNMENT_OPERATOR: &str = "<-";
 
+mod editor_line;
+pub use editor_line::{EditorCall, EditorConstruct, EditorDimension, EditorLineAnalysis, EditorSymbol, editor_line};
 mod editor_tokens;
 pub use editor_tokens::{EditorToken, EditorTokenKind, editor_tokens};
 mod editor_expression;
 pub use editor_expression::{EditorExpression, editor_expression};
 mod analysis;
+mod call_arguments;
 mod inspection;
 mod runtime;
 mod syntax;
 
+pub use call_arguments::call_arguments;
 pub use inspection::{
     SourceConstruct, SourceInfo, SourceRegion, SourceRegionKind, SourceSymbol, declared_names,
     editor_regions, source_info,
@@ -21,6 +27,7 @@ pub use inspection::{
 
 pub(crate) use analysis::check;
 pub(crate) use runtime::builtins;
+pub use runtime::builtins::BUILTIN_FUNCTIONS;
 pub use syntax::keywords::LANGUAGE_KEYWORDS;
 
 /// Masks comments and optionally literals while preserving character positions.

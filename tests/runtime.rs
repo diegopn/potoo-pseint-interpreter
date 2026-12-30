@@ -262,3 +262,24 @@ fn read_values_respect_context_and_report_invalid_numeric_input() {
     let error = run(integer, &mut Cursor::new("1.0\n"), &mut Vec::new()).unwrap_err();
     assert!(error.message.contains("debe ser un entero"));
 }
+
+#[test]
+fn rejects_scientific_numeric_literals() {
+    for literal in ["1e2", "1e-2", "1E+2", "1.2e3", ".5e-2"] {
+        let source = format!("Algoritmo Prueba\nEscribir {literal}\nFinAlgoritmo");
+        let diagnostic = run(&source, &mut Cursor::new(Vec::new()), &mut Vec::new()).unwrap_err();
+        assert!(
+            diagnostic.message.contains("notación científica"),
+            "{literal}"
+        );
+        assert_eq!(diagnostic.line, 2);
+    }
+    let mut output = Vec::new();
+    run(
+        "Algoritmo Prueba\nEscribir 100, \":\", 0.01, \":\", 10^2\nFinAlgoritmo",
+        &mut Cursor::new(Vec::new()),
+        &mut output,
+    )
+    .unwrap();
+    assert_eq!(output, b"100:0.01:100\n");
+}

@@ -740,6 +740,11 @@ impl<'a> Parser<'a> {
             }
             let at = self.current().at;
             self.index += 1;
+            if matches!(self.current().kind, Kind::Plus | Kind::Minus) {
+                return Err(self.error(
+                    "use paréntesis para el operando con signo después de un operador binario, por ejemplo 3 + (-2)",
+                ));
+            }
             let right = self.infix(precedence + 1, context)?;
             left = Expr::new(Expression::Binary(op, Box::new(left), Box::new(right)), at)?;
         }

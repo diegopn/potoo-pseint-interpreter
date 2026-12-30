@@ -150,19 +150,16 @@ fn lex_with_options(
                         dot |= next == '.';
                         value.push(next);
                     }
-                    if let Some((_, exponent)) = chars.next_if(|(_, c)| matches!(c, 'e' | 'E')) {
-                        value.push(exponent);
-                        if let Some((_, sign @ ('+' | '-'))) = chars.next_if(|(_, c)| matches!(c, '+' | '-')) {
-                            value.push(sign);
+                    if chars.peek().is_some_and(|(_, c)| matches!(c, 'e' | 'E')) {
+                        if recover {
+                            chars.next();
+                            chars.next_if(|(_, c)| matches!(c, '+' | '-'));
+                            while chars.next_if(|(_, c)| c.is_ascii_digit()).is_some() {}
+                            continue 'tokens;
                         }
-                        let mut exponent_digits = 0;
-                        while let Some((_, digit)) = chars.next_if(|(_, c)| c.is_ascii_digit()) {
-                            value.push(digit);
-                            exponent_digits += 1;
-                        }
-                        if exponent_digits == 0 {
-                            return Err(at.error("invalid number"));
-                        }
+                        return Err(at.error(
+                            "la notación científica no es válida. Use un decimal o una potencia de 10",
+                        ));
                     }
                     if recover && value.parse::<f64>().is_err() {
                         continue 'tokens;

@@ -10,7 +10,6 @@ use potoo_pseint_interpreter::{Host, run_with_host};
 enum Local {
     Matches,
     Error(&'static str),
-    Extension(&'static str),
 }
 
 #[derive(Clone, Copy)]
@@ -316,7 +315,7 @@ const CASES: &[Case] = &[
         "FALSO:2\n",
     )
     .routine(INCREMENT),
-    // The local parser deliberately accepts these extensions until the profile changes.
+    // Scientific literals and unparenthesized signed operands follow the reference profile.
     error(
         "E01-positive",
         "Escribir 1e2",
@@ -324,7 +323,7 @@ const CASES: &[Case] = &[
         "SynError",
         238,
         2,
-        Local::Extension("100\n"),
+        Local::Error("notación científica"),
     ),
     error(
         "E01-negative",
@@ -333,7 +332,7 @@ const CASES: &[Case] = &[
         "SynError",
         238,
         2,
-        Local::Extension("0.01\n"),
+        Local::Error("notación científica"),
     ),
     ok("E01-decimal", "Escribir 10, \":\", 1.25", "10:1.25\n"),
     error(
@@ -343,7 +342,7 @@ const CASES: &[Case] = &[
         "SynError",
         235,
         2,
-        Local::Extension("1\n"),
+        Local::Error("paréntesis"),
     ),
     error(
         "E02-double",
@@ -352,7 +351,7 @@ const CASES: &[Case] = &[
         "SynError",
         235,
         2,
-        Local::Extension("5\n"),
+        Local::Error("paréntesis"),
     ),
     error(
         "E02-multiply",
@@ -361,7 +360,7 @@ const CASES: &[Case] = &[
         "SynError",
         235,
         2,
-        Local::Extension("6\n"),
+        Local::Error("paréntesis"),
     ),
     error(
         "E02-power",
@@ -370,7 +369,7 @@ const CASES: &[Case] = &[
         "SynError",
         235,
         2,
-        Local::Extension("0.25\n"),
+        Local::Error("paréntesis"),
     ),
     ok("E02-parentheses", "Escribir 2^(-2)", "0.25\n"),
 ];
@@ -424,11 +423,6 @@ fn recorded_reference_cases() {
                     case.id
                 );
                 assert_eq!(output, case.stdout, "{}", case.id);
-            }
-            Local::Extension(expected) => {
-                assert!(case.error.is_some(), "{}", case.id);
-                result.unwrap_or_else(|error| panic!("{}: {error}", case.id));
-                assert_eq!(output, expected, "{}", case.id);
             }
         }
     }
