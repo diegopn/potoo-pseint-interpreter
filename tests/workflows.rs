@@ -3,12 +3,7 @@ const RELEASE_WORKFLOW: &str = include_str!("../.github/workflows/release.yml");
 
 #[test]
 fn ci_checks_all_supported_operating_systems_with_the_lockfile() {
-    assert!(
-        CI_WORKFLOW
-            .lines()
-            .any(|line| line.trim() == "- runner: macos-15")
-    );
-    for runner in ["ubuntu-24.04", "windows-2025", "macos-15-intel"] {
+    for runner in ["ubuntu-24.04", "windows-2025"] {
         assert!(CI_WORKFLOW.contains(runner), "missing CI runner {runner}");
     }
 
@@ -25,13 +20,8 @@ fn ci_checks_all_supported_operating_systems_with_the_lockfile() {
 }
 
 #[test]
-fn release_builds_locked_binaries_for_native_linux_windows_and_macos_targets() {
-    for target in [
-        "x86_64-unknown-linux-gnu",
-        "x86_64-pc-windows-msvc",
-        "x86_64-apple-darwin",
-        "aarch64-apple-darwin",
-    ] {
+fn release_builds_locked_binaries_for_native_linux_and_windows_targets() {
+    for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
         assert!(
             RELEASE_WORKFLOW.contains(target),
             "missing release target {target}"
@@ -66,6 +56,15 @@ fn release_tests_extracted_executables_before_upload() {
             "cargo test --locked --test cli",
         ] {
             assert!(step.contains(command), "{name} is missing {command}");
+        }
+    }
+}
+
+#[test]
+fn workflows_do_not_build_for_macos() {
+    for workflow in [CI_WORKFLOW, RELEASE_WORKFLOW] {
+        for target in ["macos", "apple-darwin"] {
+            assert!(!workflow.contains(target), "unsupported target {target}");
         }
     }
 }
