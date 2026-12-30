@@ -121,6 +121,7 @@ pub(crate) enum Passage {
 }
 
 pub(crate) struct Routine<'a> {
+    pub is_function: bool,
     pub name: Name<'a>,
     pub result: Option<Name<'a>>,
     pub params: Vec<(Name<'a>, Passage)>,
