@@ -16,7 +16,7 @@ impl Type {
         if self == Self::Integer && !matches!(value, Value::Empty) {
             let number = match value {
                 Value::Number(n) => Some(*n),
-                Value::Input(text, _) => decimal(text),
+                Value::Input(text, _) => Value::input_number(text),
                 _ => None,
             };
             return number.is_some_and(|n| {
@@ -28,6 +28,14 @@ impl Type {
 }
 
 impl Value {
+    pub(super) fn input_number(text: &str) -> Option<f64> {
+        match text {
+            // Logical input remains ambiguous until its context chooses a type.
+            "VERDADERO" | "FALSO" => Some(0.0),
+            _ => decimal(text),
+        }
+    }
+
     pub(super) fn possible_types(&self) -> TypeSet {
         match self {
             Self::Number(_) => TypeSet::NUMBER,
@@ -84,7 +92,7 @@ impl Value {
         match self {
             Self::Number(value) => Ok(*value),
             Self::Input(text, _) if self.allows(Type::Real) => {
-                decimal(text).ok_or_else(|| at.error("Se esperaba un valor numérico."))
+                Self::input_number(text).ok_or_else(|| at.error("Se esperaba un valor numérico."))
             }
             Self::Empty => Ok(0.0),
             _ => Err(at.error("Se esperaba un valor numérico.")),

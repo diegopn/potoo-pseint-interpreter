@@ -32,6 +32,8 @@ Practice Spanish algorithm pseudocode with the pinned PSeInt default profile.
 
 PSeInt is a pseudolanguage for expressing algorithms in Spanish. This interpreter targets the original version 20220506 and its `<predeterminado>` profile.
 
+[Potoo IDE v0.4.0](https://github.com/diegopn/potoo-ide/releases/tag/v0.4.0) includes this interpreter for `.psc` files. The desktop IDE and this repository’s standalone command-line runner are distributed separately. The commands below are for the standalone runner.
+
 ## Original language references
 
 - [PSeInt official website](https://pseint.sourceforge.net/)
@@ -242,6 +244,20 @@ FinAlgoritmo
 ```
 
 For IDE integration, implement `Host` and call `run_with_host`. The host receives `on_line` callbacks before statements execute; `Step::variable` reads current scalar or array values. Override input, console clearing, waits, random seeding, or execution callbacks to match the embedding environment. The built-in `run` entry point uses the default console host.
+
+During `on_line`, use `step.variables()` to list the current invocation's
+variables. Arrays report their dimensions without copying their elements.
+For an expanded array, call `step.variable(name, Some(&[row, column]))` with
+one-based indices matching its dimensions. An invalid index or unknown name
+returns `None`; an uninitialized element has a `None` value. References expose
+the current referenced value, and a reference to an element behaves as a
+scalar. Inspect only the elements needed for the view. The borrowed `Step`
+is valid only inside the callback; retain owned names and values if needed
+after it returns. Use the host's callback to pause or cancel execution.
+
+Array keys can also preserve fractional or textual indices, such as `1.5` and
+`01`. Use `step.variable_by_key(name, &["1.5"])` to read a stored element by
+its exact displayed key. It returns `None` when the key is absent.
 
 ## License
 

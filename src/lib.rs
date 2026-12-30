@@ -2,12 +2,42 @@
 
 //! Interpreter for PSeInt’s default command-line profile.
 
+mod constant_conditions;
+pub use constant_conditions::{ConstantCondition, constant_conditions};
+/// Canonical spelling of the assignment operator for source presentation.
+pub const ASSIGNMENT_OPERATOR: &str = "<-";
+
+mod editor_line;
+pub use editor_line::{
+    EditorCall, EditorConstruct, EditorDimension, EditorLineAnalysis, EditorSymbol, editor_line,
+};
+mod editor_tokens;
+pub use editor_tokens::{EditorToken, EditorTokenKind, editor_tokens};
+mod editor_expression;
+pub use editor_expression::{EditorExpression, editor_expression};
 mod analysis;
+mod call_arguments;
+mod inspection;
 mod runtime;
 mod syntax;
 
+pub use call_arguments::call_arguments;
+pub use inspection::{
+    SourceConstruct, SourceInfo, SourceRegion, SourceRegionKind, SourceSymbol, declared_names,
+    editor_regions, source_info,
+};
+
 pub(crate) use analysis::check;
 pub(crate) use runtime::builtins;
+pub use runtime::builtins::BUILTIN_FUNCTIONS;
+pub use syntax::keywords::LANGUAGE_KEYWORDS;
+
+/// Masks comments and optionally literals while preserving character positions.
+/// Returns a lexical diagnostic for incomplete or invalid source.
+pub fn source_view(source: &str, preserve_literals: bool) -> Result<String, Diagnostic> {
+    lexer::source_view(source, preserve_literals)
+        .map_err(|error| error.in_phase(DiagnosticKind::Lexical))
+}
 pub(crate) use syntax::{lexer, parser};
 
 use std::fmt;
@@ -23,9 +53,20 @@ struct Position {
     column: usize,
 }
 
+/// The phase in which a diagnostic was produced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiagnosticKind {
+    Lexical,
+    Syntax,
+    Semantic,
+    Type,
+    Runtime,
+}
+
 /// A source error with a one-based line and column.
 #[derive(Debug)]
 pub struct Diagnostic {
+    pub kind: DiagnosticKind,
     pub line: usize,
     pub column: usize,
     pub message: String,
@@ -35,11 +76,28 @@ pub struct Diagnostic {
 impl Position {
     fn error(self, message: impl Into<String>) -> Diagnostic {
         Diagnostic {
+            kind: DiagnosticKind::Syntax,
             line: self.line,
             column: self.column,
             message: message.into(),
             backtrace: Vec::new(),
         }
+    }
+
+    fn type_error(self, message: impl Into<String>) -> Diagnostic {
+        Diagnostic {
+            kind: DiagnosticKind::Type,
+            ..self.error(message)
+        }
+    }
+}
+
+impl Diagnostic {
+    fn in_phase(mut self, kind: DiagnosticKind) -> Self {
+        if self.kind == DiagnosticKind::Syntax {
+            self.kind = kind;
+        }
+        self
     }
 }
 
@@ -74,13 +132,33 @@ pub struct Step<'a> {
     pub routine: &'a str,
     pub call_depth: usize,
     pub(crate) visit_variables: &'a dyn Fn(&mut dyn FnMut(&str)),
-    pub(crate) inspect: &'a dyn Fn(&str, Option<&[i32]>) -> Option<Variable>,
+    pub(crate) inspect: &'a dyn Fn(&str, Option<Subscript<'_>>) -> Option<Variable>,
+}
+
+pub(crate) enum Subscript<'a> {
+    Integer(&'a [i32]),
+    Key(&'a [&'a str]),
 }
 
 impl Step<'_> {
-    /// Reads a variable or an array element using the original one-based indices.
+    /// Reads a variable or an array element using one-based indices.
+    ///
+    /// Returns `None` for an unknown name or an invalid subscript. Without a
+    /// subscript, an array reports its dimensions; an uninitialized element
+    /// has a `None` value. A reference to an element behaves as a scalar.
+    /// The step and its borrowed runtime state are available only during
+    /// [`Host::on_line`]. Returned values are owned snapshots.
     pub fn variable(&self, name: &str, index: Option<&[i32]>) -> Option<Variable> {
-        (self.inspect)(name, index)
+        (self.inspect)(name, index.map(Subscript::Integer))
+    }
+
+    /// Reads a stored array element by its exact displayed subscript keys.
+    ///
+    /// Keys such as `"1"`, `"1.5"`, and `"01"` can identify different elements.
+    /// Returns `None` for a missing element, unknown name, or non-array variable.
+    /// A reference to an element behaves as a scalar.
+    pub fn variable_by_key(&self, name: &str, keys: &[&str]) -> Option<Variable> {
+        (self.inspect)(name, Some(Subscript::Key(keys)))
     }
 
     /// Reads all currently visible scalar variables and arrays.
@@ -154,7 +232,8 @@ pub trait Host {
         true
     }
 
-    /// Provides the initial seed for `Azar` and `Aleatorio`.
+    /// Provides the initial seed for `Azar` and `Aleatorio`. The sequence follows
+    /// the Linux reference, including draws made during syntax checking.
     fn random_seed(&mut self) -> u32 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -199,20 +278,23 @@ pub fn run_with_host(
     output: &mut impl Write,
     host: &mut impl Host,
 ) -> Result<(), Diagnostic> {
-    let tokens = lexer::lex(source)?;
+    let tokens = lexer::lex(source).map_err(|error| error.in_phase(DiagnosticKind::Lexical))?;
     let program = parser::parse(&tokens)?;
-    let types = check::check(&program)?;
+    let types = check::check(&program).map_err(|error| error.in_phase(DiagnosticKind::Semantic))?;
     let at = program.main.name.1;
     host.on_start(output)
-        .map_err(|err| at.error(err.to_string()))?;
-    runtime::execute(&program, &types, input, output, host)?;
+        .map_err(|err| at.error(err.to_string()).in_phase(DiagnosticKind::Runtime))?;
+    runtime::execute(&program, &types, input, output, host)
+        .map_err(|error| error.in_phase(DiagnosticKind::Runtime))?;
     host.on_finish(output)
-        .map_err(|err| at.error(err.to_string()))
+        .map_err(|err| at.error(err.to_string()).in_phase(DiagnosticKind::Runtime))
 }
 
 /// Checks syntax and inferred types without executing the program.
 pub fn check(source: &str) -> Result<(), Diagnostic> {
-    let tokens = lexer::lex(source)?;
+    let tokens = lexer::lex(source).map_err(|error| error.in_phase(DiagnosticKind::Lexical))?;
     let program = parser::parse(&tokens)?;
-    check::check(&program).map(|_| ())
+    check::check(&program)
+        .map(|_| ())
+        .map_err(|error| error.in_phase(DiagnosticKind::Semantic))
 }

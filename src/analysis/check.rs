@@ -52,7 +52,7 @@ impl Constraints {
         let root = self.root(id);
         let possibilities = self.0[root].possibilities & allowed;
         if possibilities == 0 {
-            return Err(at.error("No coinciden los tipos."));
+            return Err(at.type_error("No coinciden los tipos."));
         }
         self.0[root].possibilities = possibilities;
         Ok(())
@@ -189,7 +189,7 @@ pub(crate) fn check<'a>(program: &Program<'a>) -> Result<Types<'a>, Diagnostic> 
     checker.constraints.propagate(&checker.flows)?;
     for (index, at) in checker.indexes {
         if checker.constraints.possibilities(index) & NUMERIC == 0 {
-            return Err(at.error("El subíndice debe ser numérico."));
+            return Err(at.type_error("El subíndice debe ser numérico."));
         }
     }
     Ok(Types {

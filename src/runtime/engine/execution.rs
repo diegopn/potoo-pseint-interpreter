@@ -38,7 +38,7 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                     for &name in names {
                         let address = Self::slot(frame, name);
                         let mut slot = address.slot.borrow_mut();
-                        if slot.declared || !matches!(slot.scalar, Value::Empty) {
+                        if slot.declared || slot.used || !matches!(slot.scalar, Value::Empty) {
                             return Err(name
                                 .1
                                 .error(format!("La variable ({}) ya estaba definida.", name.0)));
@@ -79,7 +79,8 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                     for place in places {
                         let address = self.address(frame, place, false)?;
                         let value = self.read(address.ty(), place.0.1)?;
-                        address.set(value, place.0.1)?;
+                        // Input checks integer syntax without imposing an i32 range.
+                        address.store(value, place.0.1, false)?;
                     }
                 }
                 Statement::Write(expressions, newline) => {
@@ -257,23 +258,38 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                 visit(name);
             }
         };
-        let inspect = |name: &str, subscript: Option<&[i32]>| {
+        let inspect = |name: &str, subscript: Option<Subscript<'_>>| {
             let address = frame.get(name.to_uppercase().as_str())?;
             let slot = address.slot.borrow();
             let (value, dimensions) = if let Some(array) = &slot.array {
                 if let Some(index) = &address.index {
-                    (array.values.get(index.as_ref()), Vec::new())
-                } else if let Some(index) = subscript {
-                    if index.len() != array.dimensions.len()
-                        || index
-                            .iter()
-                            .zip(&array.dimensions)
-                            .any(|(index, end)| !(1..=*end).contains(index))
-                    {
+                    if subscript.is_some() {
                         return None;
                     }
-                    let key = index.iter().map(i32::to_string).collect::<Vec<_>>();
-                    (array.values.get(key.as_slice()), Vec::new())
+                    (array.values.get(index.as_ref()), Vec::new())
+                } else if let Some(index) = subscript {
+                    let value = match index {
+                        Subscript::Integer(index) => {
+                            if index.len() != array.dimensions.len()
+                                || index
+                                    .iter()
+                                    .zip(&array.dimensions)
+                                    .any(|(index, end)| !(1..=*end).contains(index))
+                            {
+                                return None;
+                            }
+                            let key = index.iter().map(i32::to_string).collect::<Vec<_>>();
+                            array.values.get(key.as_slice())
+                        }
+                        Subscript::Key(keys) => {
+                            if keys.len() != array.dimensions.len() {
+                                return None;
+                            }
+                            let key = keys.iter().map(|key| (*key).to_owned()).collect::<Vec<_>>();
+                            Some(array.values.get(key.as_slice())?)
+                        }
+                    };
+                    (value, Vec::new())
                 } else {
                     (None, array.dimensions.clone())
                 }

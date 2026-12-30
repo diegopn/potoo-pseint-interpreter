@@ -4,7 +4,7 @@
 
 Parses and checks PSeInt programs, then executes blocks and expressions through a runtime engine and host interface. This document describes the current local implementation and the boundaries future changes should preserve. The interpreter remains an independent Rust crate; IDE adapters and cross-interpreter orchestration belong outside this repository.
 
-- Package: `potoo-pseint-interpreter` `0.4.0`
+- Package: `potoo-pseint-interpreter` `0.5.0`
 - License: `GPL-3.0-or-later`
 - Repository: https://github.com/diegopn/potoo-pseint-interpreter
 - Executable target(s):
@@ -55,6 +55,10 @@ The paths below are the current Rust source inventory. Responsibility is grouped
 
 The library surface and its host traits are defined in `src/lib.rs` and the modules it re-exports. Prefer the existing parse/check/execute entry points and host abstractions when embedding the interpreter. Host implementations may provide input, output, files, graphics, time, randomness, modules or other services only where the current API exposes them. Avoid global process state and keep host effects observable and testable.
 
+## Numeric literals
+
+The default PSeInt 20220506 profile rejects scientific notation in source literals. The lexer reports a diagnostic for forms such as `1e2` and `1e-2`. Use `100`, `0.01`, or an expression such as `10^2`. Text conversion and input have separate reference rules and must not inherit the literal rule.
+
 ## Diagnostics and failure behavior
 
 - Syntax and analysis errors should identify the relevant source span or location where the current model supports it.
@@ -70,6 +74,7 @@ The integration-test files currently present are:
 - `tests/conformance.rs`
 - `tests/host_allocations.rs`
 - `tests/runtime.rs`
+- `tests/step_inspection.rs`
 - `tests/workflows.rs`
 
 Use unit tests for local helpers and integration tests for language-visible behavior. CLI tests should cover argument handling, input/output and exit codes. Conformance tests should capture documented language semantics; performance tests should measure behavior without fragile wall-clock assertions. Before merging a structural change, run `cargo fmt --all -- --check` and `cargo test --locked --offline` from this crate root.
@@ -89,3 +94,9 @@ Use unit tests for local helpers and integration tests for language-visible beha
 - Keep parser, analyzer, runtime and CLI responsibilities distinct.
 - Keep the crate independently buildable with its declared dependencies; do not add a dependency for work already handled by the standard library without measured need.
 - Keep resource-heavy or nondeterministic host effects behind explicit interfaces and keep tests deterministic.
+
+## Signed operands after binary operators
+
+Potoo requires parentheses around a unary sign immediately following a binary expression operator. For example, use `3 + (-2)` in place of `3 + -2`. A sign at the start of an expression, including an assignment value or a function argument, remains valid where the language supports it. Languages without expression grouping can use a separate variable for the signed value.
+
+This is a Potoo policy where the original reference permits the unparenthesized form. Each interpreter owns its validation and diagnostic.

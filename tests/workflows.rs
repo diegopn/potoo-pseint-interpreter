@@ -3,6 +3,11 @@ const RELEASE_WORKFLOW: &str = include_str!("../.github/workflows/release.yml");
 
 #[test]
 fn ci_checks_all_supported_operating_systems_with_the_lockfile() {
+    assert!(
+        CI_WORKFLOW
+            .lines()
+            .any(|line| line.trim() == "- runner: macos-15")
+    );
     for runner in ["ubuntu-24.04", "windows-2025", "macos-15-intel"] {
         assert!(CI_WORKFLOW.contains(runner), "missing CI runner {runner}");
     }
@@ -38,4 +43,29 @@ fn release_builds_locked_binaries_for_native_linux_windows_and_macos_targets() {
         "cargo build --release --locked --target ${{ matrix.target }} --bin potoo-pseint"
     ));
     assert!(RELEASE_WORKFLOW.contains("Verify tag matches package version"));
+}
+
+#[test]
+fn release_tests_extracted_executables_before_upload() {
+    let upload = RELEASE_WORKFLOW
+        .find("uses: actions/upload-artifact@v4")
+        .unwrap();
+    for (name, extraction) in [
+        ("Test packaged Unix executable", "tar -xzf"),
+        ("Test packaged Windows executable", "Expand-Archive"),
+    ] {
+        let start = RELEASE_WORKFLOW.find(name).unwrap();
+        assert!(start < upload);
+        let step = RELEASE_WORKFLOW[start..]
+            .split_once("\n      - ")
+            .unwrap()
+            .0;
+        for command in [
+            extraction,
+            "POTOO_PSEINT_TEST_BINARY",
+            "cargo test --locked --test cli",
+        ] {
+            assert!(step.contains(command), "{name} is missing {command}");
+        }
+    }
 }
