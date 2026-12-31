@@ -55,3 +55,15 @@ fn incomplete_large_sources_only_recover_declarations() {
     assert_eq!(item.column, 5);
     assert_eq!(item.variables[0].name, "Contador");
 }
+
+#[test]
+fn preserves_original_unicode_names_on_a_long_declaration() {
+    let names = (0..500)
+        .map(|index| format!("Valor{index}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let source = format!("Algoritmo Demo\nDefinir Árbol, {names}, Ñandú Como Real\nFinAlgoritmo");
+    let info = source_info(&source, 2).unwrap();
+    assert_eq!(info.variables[0].name, "Árbol");
+    assert_eq!(info.variables[501].name, "Ñandú");
+}

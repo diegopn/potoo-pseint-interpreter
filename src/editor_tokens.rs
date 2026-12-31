@@ -22,13 +22,14 @@ pub fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<E
         lexer::{Kind, lex_for_highlight},
     };
     let tokens = lex_for_highlight(source, cancelled)?;
-    let chars: Vec<_> = source.chars().collect();
     let mut starts = vec![usize::from(source.starts_with('\u{feff}'))];
-    for (index, c) in chars.iter().enumerate() {
+    let mut length = 0;
+    for (index, c) in source.chars().enumerate() {
         if index % 4096 == 0 && cancelled() {
             return None;
         }
-        if *c == '\n' {
+        length = index + 1;
+        if c == '\n' {
             starts.push(index + 1);
         }
     }
@@ -46,14 +47,12 @@ pub fn editor_tokens(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<E
             Kind::Number(_) => EditorTokenKind::Number,
             Kind::Word(word) if keywords::is_keyword(&word) => EditorTokenKind::Keyword,
             Kind::Word(_) => EditorTokenKind::Identifier,
-            Kind::And | Kind::Or | Kind::Not | Kind::Mod
-                if chars.get(start).is_some_and(|c| c.is_alphabetic()) =>
-            {
+            Kind::And | Kind::Or | Kind::Not | Kind::Mod if token.alphabetic => {
                 EditorTokenKind::Keyword
             }
             _ => continue,
         };
-        if start < end && end <= chars.len() {
+        if start < end && end <= length {
             result.push(EditorToken {
                 range: start..end,
                 kind,

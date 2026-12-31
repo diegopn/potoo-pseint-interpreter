@@ -18,20 +18,22 @@ pub struct EditorExpression {
 // byte ranges and keep only decimal integers representable by the presenter.
 fn integer_range(text: &str) -> Option<std::ops::Range<usize>> {
     let tokens = lexer::lex(text).ok()?;
+    let mut characters = text.char_indices().peekable();
+    let (mut line, mut column) = (1, 1);
     for token in tokens {
         if !matches!(token.kind, Kind::Number(_)) {
             continue;
         }
-        let line_start: usize = text
-            .split_inclusive('\n')
-            .take(token.at.line.saturating_sub(1))
-            .map(str::len)
-            .sum();
-        let line = text.get(line_start..)?.split('\n').next()?;
-        let Some((offset, _)) = line.char_indices().nth(token.at.column.saturating_sub(1)) else {
-            continue;
-        };
-        let start = line_start + offset;
+        while (line, column) < (token.at.line, token.at.column) {
+            let (_, character) = characters.next()?;
+            if character == '\n' {
+                line += 1;
+                column = 1;
+            } else {
+                column += 1;
+            }
+        }
+        let (start, _) = *characters.peek()?;
         let digits = text[start..].bytes().take_while(u8::is_ascii_digit).count();
         if digits == 0
             || matches!(

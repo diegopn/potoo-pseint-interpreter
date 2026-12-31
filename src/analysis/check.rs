@@ -113,6 +113,7 @@ struct Scope<'a> {
 struct Checker<'a, 'program> {
     constraints: Constraints,
     program: &'program Program<'a>,
+    routines: HashMap<&'a str, &'program Routine<'a>>,
     returns: HashMap<&'a str, Variable>,
     flows: Vec<TypeFlow>,
     arguments: Vec<((&'a str, &'a str), Variable, Position)>,
@@ -123,12 +124,12 @@ pub(crate) fn check<'a>(program: &Program<'a>) -> Result<Types<'a>, Diagnostic> 
     let mut checker = Checker {
         constraints: Constraints::default(),
         program,
+        routines: HashMap::new(),
         returns: HashMap::new(),
         flows: Vec::new(),
         arguments: Vec::new(),
         indexes: Vec::new(),
     };
-    let mut routine_names = HashSet::from([program.main.name.0]);
     if builtins::signature(program.main.name.0).is_some() {
         return Err(program
             .main
@@ -138,11 +139,15 @@ pub(crate) fn check<'a>(program: &Program<'a>) -> Result<Types<'a>, Diagnostic> 
     }
     for routine in &program.routines {
         let Name(name, at) = routine.name;
-        if !routine_names.insert(name) || builtins::signature(name).is_some() {
+        if name == program.main.name.0
+            || checker.routines.contains_key(name)
+            || builtins::signature(name).is_some()
+        {
             return Err(at.error(format!(
                 "Ya existe otro proceso/subproceso con el mismo nombre ({name})."
             )));
         }
+        checker.routines.insert(name, routine);
         if routine.result.is_some() {
             checker.returns.insert(name, checker.constraints.new(ALL));
         }
@@ -198,7 +203,7 @@ pub(crate) fn check<'a>(program: &Program<'a>) -> Result<Types<'a>, Diagnostic> 
     })
 }
 
-impl<'a> Checker<'a, '_> {
+impl<'a, 'program> Checker<'a, 'program> {
     fn scope(&mut self, routine: &Routine<'a>) -> Result<Scope<'a>, Diagnostic> {
         let mut scope = Scope::default();
         for &(name, _) in &routine.params {
@@ -233,12 +238,8 @@ impl<'a> Checker<'a, '_> {
             .or_insert_with(|| self.constraints.new(ALL)))
     }
 
-    fn routine(&self, name: &str) -> Option<&'a str> {
-        self.program
-            .routines
-            .iter()
-            .find(|routine| routine.name.0 == name)
-            .map(|routine| routine.name.0)
+    fn routine(&self, name: &str) -> Option<&'program Routine<'a>> {
+        self.routines.get(name).copied()
     }
 
     fn place(
@@ -462,10 +463,7 @@ impl<'a> Checker<'a, '_> {
             return Ok(self.constraints.new(kind(signature.result)));
         }
         let routine = self
-            .program
-            .routines
-            .iter()
-            .find(|routine| routine.name.0 == *name)
+            .routine(name)
             .ok_or_else(|| at.error(format!("Subproceso no definido ({name}).")))?;
         if args.len() != routine.params.len() {
             return Err(bad_arity());
