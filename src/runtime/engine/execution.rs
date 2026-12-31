@@ -65,7 +65,7 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                             return Err(name.1.error("Identificador en uso."));
                         }
                         slot.array = Some(Array {
-                            dimensions,
+                            dimensions: dimensions.into(),
                             values: HashMap::new(),
                         });
                     }
@@ -175,13 +175,15 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                     loop {
                         let entry = Address {
                             slot: slot.clone(),
-                            index: Some(index.iter().map(i32::to_string).collect()),
+                            index: Some(ArrayIndex::integers(&index)),
                         };
                         element.set(entry.get(name.1)?, name.1)?;
                         self.block(frame, body)?;
                         entry.set(element.get(name.1)?, name.1)?;
-                        let Some(last) =
-                            index.iter().zip(&bounds).rposition(|(i, bound)| i < bound)
+                        let Some(last) = index
+                            .iter()
+                            .zip(bounds.iter())
+                            .rposition(|(i, bound)| i < bound)
                         else {
                             break;
                         };
@@ -266,32 +268,31 @@ impl<'a, R: BufRead, W: Write, H: Host> Runtime<'a, '_, R, W, H> {
                     if subscript.is_some() {
                         return None;
                     }
-                    (array.values.get(index.as_ref()), Vec::new())
+                    (array.values.get(index), Vec::new())
                 } else if let Some(index) = subscript {
                     let value = match index {
                         Subscript::Integer(index) => {
                             if index.len() != array.dimensions.len()
                                 || index
                                     .iter()
-                                    .zip(&array.dimensions)
+                                    .zip(array.dimensions.iter())
                                     .any(|(index, end)| !(1..=*end).contains(index))
                             {
                                 return None;
                             }
-                            let key = index.iter().map(i32::to_string).collect::<Vec<_>>();
-                            array.values.get(key.as_slice())
+                            array.values.get(&ArrayIndex::integers(index))
                         }
                         Subscript::Key(keys) => {
                             if keys.len() != array.dimensions.len() {
                                 return None;
                             }
                             let key = keys.iter().map(|key| (*key).to_owned()).collect::<Vec<_>>();
-                            Some(array.values.get(key.as_slice())?)
+                            Some(array.values.get(&ArrayIndex::displayed(key))?)
                         }
                     };
                     (value, Vec::new())
                 } else {
-                    (None, array.dimensions.clone())
+                    (None, array.dimensions.to_vec())
                 }
             } else {
                 if subscript.is_some() {

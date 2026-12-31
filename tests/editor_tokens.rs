@@ -32,3 +32,16 @@ fn cancelled_highlighting_returns_no_partial_results() {
     };
     assert!(editor_tokens(&"ident12 ".repeat(50_000), &cancelled).is_none());
 }
+
+#[test]
+fn word_operators_are_highlighted_without_highlighting_symbols() {
+    let source = "\u{feff}á Y O No Mod & | ~ ! % && ||";
+    let chars: Vec<_> = source.chars().collect();
+    let tokens = editor_tokens(source, &|| false).unwrap();
+    let words: Vec<String> = tokens
+        .into_iter()
+        .filter(|token| token.kind == K::Keyword)
+        .map(|token| chars[token.range].iter().collect())
+        .collect();
+    assert_eq!(words, ["Y", "O", "No", "Mod"]);
+}

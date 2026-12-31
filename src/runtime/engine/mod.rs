@@ -74,14 +74,39 @@ impl Slot {
 }
 
 struct Array {
-    dimensions: Vec<i32>,
-    values: HashMap<Rc<[String]>, Value>,
+    dimensions: Rc<[i32]>,
+    values: HashMap<ArrayIndex, Value>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum ArrayIndex {
+    Integer(i32),
+    Displayed(Rc<[String]>),
+}
+
+impl ArrayIndex {
+    fn displayed(parts: Vec<String>) -> Self {
+        if let [part] = parts.as_slice()
+            && let Ok(number) = part.parse::<i32>()
+            && number.to_string() == *part
+        {
+            return Self::Integer(number);
+        }
+        Self::Displayed(parts.into())
+    }
+
+    fn integers(parts: &[i32]) -> Self {
+        match parts {
+            [number] => Self::Integer(*number),
+            _ => Self::Displayed(parts.iter().map(i32::to_string).collect()),
+        }
+    }
 }
 
 #[derive(Clone)]
 struct Address {
     slot: Rc<RefCell<Slot>>,
-    index: Option<Rc<[String]>>,
+    index: Option<ArrayIndex>,
 }
 
 impl Address {
@@ -112,7 +137,7 @@ impl Address {
             Some(index) => slot
                 .array
                 .as_ref()
-                .and_then(|array| array.values.get(index.as_ref()))
+                .and_then(|array| array.values.get(index))
                 .unwrap_or(&Value::Empty),
             None => &slot.scalar,
         };

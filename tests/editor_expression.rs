@@ -36,3 +36,13 @@ fn selects_native_statements_without_losing_original_text() {
     assert!(editor_expression(source, 0, 0).is_none());
     assert!(editor_expression("incompleto", 1, 1).is_none());
 }
+
+#[test]
+fn integer_range_follows_unicode_and_preceding_decimals() {
+    let source = "Algoritmo Aula\nEscribir \"á🙂\", 1.5, 2.25, 42\nFinAlgoritmo";
+    let result = editor_expression(source, 2, 1).expect("output statement");
+    let text = result.text.expect("output expression");
+    let range = result.integer_range.expect("integer after decimals");
+    assert_eq!(&text[range.clone()], "42");
+    assert_eq!(range.start, text.find("42").unwrap());
+}

@@ -4,7 +4,7 @@
 
 Parses and checks PSeInt programs, then executes blocks and expressions through a runtime engine and host interface. This document describes the current local implementation and the boundaries future changes should preserve. The interpreter remains an independent Rust crate; IDE adapters and cross-interpreter orchestration belong outside this repository.
 
-- Package: `potoo-pseint-interpreter` `0.5.0`
+- Package: `potoo-pseint-interpreter` `0.6.0`
 - License: `GPL-3.0-or-later`
 - Repository: https://github.com/diegopn/potoo-pseint-interpreter
 - Executable target(s):

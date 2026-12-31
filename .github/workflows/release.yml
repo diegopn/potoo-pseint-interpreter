@@ -17,6 +17,10 @@ jobs:
 
   build:
     needs: quality
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +50,7 @@ jobs:
       - run: cargo test --locked --all-targets
       - run: cargo build --release --locked --target ${{ matrix.target }} --bin potoo-pseint
       - name: Package Unix archive
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
@@ -67,7 +71,7 @@ jobs:
           Copy-Item "LICENSE" -Destination $bundle
           Compress-Archive -Path $bundle -DestinationPath "$bundle.zip"
       - name: Test packaged Unix executable
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
@@ -91,6 +95,22 @@ jobs:
           $env:POTOO_PSEINT_TEST_BINARY = Join-Path $unpacked "$bundle/potoo-pseint.exe"
           cargo test --locked --test cli
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Attest release archive
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: potoo-pseint-interpreter-${{ github.ref_name }}-${{ matrix.target }}.${{ runner.os == 'Windows' && 'zip' || 'tar.gz' }}
+      - name: Verify release archive identity
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCHIVE: potoo-pseint-interpreter-${{ github.ref_name }}-${{ matrix.target }}.${{ runner.os == 'Windows' && 'zip' || 'tar.gz' }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "$ARCHIVE" --bundle "$BUNDLE" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --source-ref "refs/tags/$GITHUB_REF_NAME" --source-digest "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.target }}
@@ -103,6 +123,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -115,14 +136,30 @@ jobs:
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
           cd release-assets
-          sha256sum *.tar.gz *.zip > SHA256SUMS
+          archives=()
+          for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+            case "$target" in
+              *windows*) extension=zip ;;
+              *) extension=tar.gz ;;
+            esac
+            archive="potoo-pseint-interpreter-${tag}-${target}.${extension}"
+            if [[ ! -f "$archive" ]]; then
+              echo "Missing release archive: $archive" >&2
+              exit 1
+            fi
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "refs/tags/$tag" --source-digest "$GITHUB_SHA"
+            archives+=("$archive")
+          done
+          sha256sum "${archives[@]}" > SHA256SUMS
           notes="Release $tag for the PSeInt 20220506 <predeterminado> profile interpreter and CLI. Native builds for Linux x86_64 GNU, Windows x86_64 MSVC. Each archive contains the executable and LICENSE. The standalone CLI runs text programs with terminal input/output and offers --nouser, --norun, --seed, --input, and --noinput options. The implementation targets only the default profile and limits parsing and execution to 64 nested levels; see README.md and REFERENCE-COVERAGE.md for compatibility boundaries. Verify downloads with SHA256SUMS. GitHub source snapshots are separate from these binary packages."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" *.tar.gz *.zip SHA256SUMS \
+            gh release upload "$tag" "${archives[@]}" SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
           else
-            gh release create "$tag" *.tar.gz *.zip SHA256SUMS \
+            gh release create "$tag" "${archives[@]}" SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" \
               --title "PSeInt interpreter $tag" \
               --verify-tag \

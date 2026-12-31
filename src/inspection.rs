@@ -41,17 +41,29 @@ pub struct SourceInfo {
     pub variables: Vec<SourceSymbol>,
 }
 
-struct SourceLines<'a>(Vec<&'a str>);
+struct SourceLines<'a>(Vec<&'a str>, std::collections::HashMap<usize, Vec<usize>>);
 
 impl<'a> SourceLines<'a> {
     fn new(source: &'a str) -> Self {
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-        Self(
-            source
-                .split('\n')
-                .map(|line| line.trim_end_matches('\r'))
-                .collect(),
-        )
+        let lines: Vec<_> = source
+            .split('\n')
+            .map(|line| line.trim_end_matches('\r'))
+            .collect();
+        let unicode_offsets = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.len() > 256 && !line.is_ascii())
+            .map(|(index, line)| {
+                let offsets = line
+                    .char_indices()
+                    .map(|(byte, _)| byte)
+                    .chain(std::iter::once(line.len()))
+                    .collect();
+                (index, offsets)
+            })
+            .collect();
+        Self(lines, unicode_offsets)
     }
 
     fn line(&self, line: usize) -> &str {
@@ -59,21 +71,32 @@ impl<'a> SourceLines<'a> {
     }
 
     fn name(&self, name: Name<'_>) -> String {
-        self.line(name.1.line)
-            .chars()
-            .skip(name.1.column.saturating_sub(1))
-            .take(name.0.chars().count())
-            .collect()
+        let line_index = name.1.line.saturating_sub(1);
+        let line = self.line(name.1.line);
+        let start = name.1.column.saturating_sub(1);
+        let length = name.0.chars().count();
+        let (start, end) = match self.1.get(&line_index) {
+            Some(offsets) => (offsets[start], offsets[start + length]),
+            None if line.len() <= 256 && !line.is_ascii() => {
+                return line.chars().skip(start).take(length).collect();
+            }
+            None => (start, start + length),
+        };
+        line[start..end].to_owned()
     }
+}
 
-    fn head(&self, at: Position) -> Option<String> {
-        let line = self.line(at.line);
-        let (byte, _) = line.char_indices().nth(at.column.saturating_sub(1))?;
-        let tokens = lexer::lex(&line[byte..]).ok()?;
-        match &tokens.first()?.kind {
-            lexer::Kind::Word(word) => Some(word.to_lowercase()),
-            _ => None,
+fn head(tokens: &[lexer::Token], at: Position) -> Option<String> {
+    let index =
+        tokens.partition_point(|token| (token.at.line, token.at.column) < (at.line, at.column));
+    match tokens.get(index) {
+        Some(token) if (token.at.line, token.at.column) == (at.line, at.column) => {
+            match &token.kind {
+                lexer::Kind::Word(word) => Some(word.to_lowercase()),
+                _ => None,
+            }
         }
+        _ => None,
     }
 }
 
@@ -159,7 +182,12 @@ fn place_symbol(lines: &SourceLines<'_>, place: &Place<'_>) -> SourceSymbol {
     result
 }
 
-fn visit_lines(lines: &SourceLines<'_>, body: &[Line<'_>], output: &mut Vec<SourceInfo>) {
+fn visit_lines(
+    lines: &SourceLines<'_>,
+    tokens: &[lexer::Token],
+    body: &[Line<'_>],
+    output: &mut Vec<SourceInfo>,
+) {
     for Line(statement, at) in body {
         let construct = match statement {
             Statement::Define(..) | Statement::Dimension(..) => {
@@ -178,7 +206,7 @@ fn visit_lines(lines: &SourceLines<'_>, body: &[Line<'_>], output: &mut Vec<Sour
             }
         };
         let mut item = info(*at, construct);
-        item.name = lines.head(*at);
+        item.name = head(tokens, *at);
         match statement {
             Statement::Define(names, ty) => {
                 item.variables = names
@@ -204,18 +232,18 @@ fn visit_lines(lines: &SourceLines<'_>, body: &[Line<'_>], output: &mut Vec<Sour
         output.push(item);
         match statement {
             Statement::If(_, yes, no) => {
-                visit_lines(lines, yes, output);
-                visit_lines(lines, no, output);
+                visit_lines(lines, tokens, yes, output);
+                visit_lines(lines, tokens, no, output);
             }
             Statement::While(_, body)
             | Statement::Repeat(body, _, _)
             | Statement::For(_, _, _, _, body)
             | Statement::ForEach(_, _, body) => {
-                visit_lines(lines, body, output);
+                visit_lines(lines, tokens, body, output);
             }
             Statement::Switch(_, cases) => {
                 for (_, body) in cases {
-                    visit_lines(lines, body, output);
+                    visit_lines(lines, tokens, body, output);
                 }
             }
             _ => {}
@@ -228,10 +256,10 @@ fn inspect_program(source: &str) -> Result<Vec<SourceInfo>, Diagnostic> {
     let program: Program<'_> = parser::parse(&tokens)?;
     let lines = SourceLines::new(source);
     let mut result = vec![routine_info(&lines, &program.main, true)];
-    visit_lines(&lines, &program.main.body, &mut result);
+    visit_lines(&lines, &tokens, &program.main.body, &mut result);
     for routine in &program.routines {
         result.push(routine_info(&lines, routine, false));
-        visit_lines(&lines, &routine.body, &mut result);
+        visit_lines(&lines, &tokens, &routine.body, &mut result);
     }
     result.sort_by_key(|item| (item.line, item.column));
     Ok(result)
@@ -409,6 +437,35 @@ pub enum SourceRegionKind {
 /// Returns the parser's literal and comment regions, including unfinished
 /// literals. Invalid characters do not hide regions later on the same line.
 pub fn editor_regions(source: &str, cancelled: &dyn Fn() -> bool) -> Option<Vec<SourceRegion>> {
+    let body = source.strip_prefix('\u{feff}').unwrap_or(source);
+    if body.contains('\u{feff}') {
+        return editor_regions_with_bom(source, cancelled);
+    }
+    let mut result = Vec::new();
+    let mut lines = body.split('\n');
+    let (mut current_line, mut base) = (0, usize::from(body.len() != source.len()));
+    lexer::visit_editor_regions(source, cancelled, |line, range, literal, closed| {
+        while current_line < line {
+            base += lines.next().expect("lexer line exists").chars().count() + 1;
+            current_line += 1;
+        }
+        result.push(SourceRegion {
+            range: base + range.start..base + range.end,
+            kind: if literal {
+                SourceRegionKind::Literal
+            } else {
+                SourceRegionKind::Comment
+            },
+            closed,
+        });
+    })?;
+    Some(result)
+}
+
+fn editor_regions_with_bom(
+    source: &str,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<Vec<SourceRegion>> {
     let mut result = Vec::new();
     let mut base = 0;
     for line in source.split('\n') {

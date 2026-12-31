@@ -41,6 +41,22 @@ unsafe impl GlobalAlloc for CountingAllocator {
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
+#[test]
+fn highlighting_does_not_allocate_a_character_vector_for_whitespace() {
+    let _guard = TRACKING_LOCK.lock().unwrap();
+    let source = format!("{}Si", " ".repeat(200_000));
+    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+    let tokens = potoo_pseint_interpreter::editor_tokens(&source, &|| false);
+    TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+    assert_eq!(tokens.unwrap().len(), 1);
+    let allocations = ALLOCATION_COUNT.load(Ordering::Relaxed);
+    assert!(
+        allocations < 10,
+        "highlighting allocated {allocations} times"
+    );
+}
+
 struct CallbackHost {
     events: bool,
     callbacks: usize,
@@ -117,5 +133,24 @@ fn inspecting_one_element_does_not_copy_a_populated_array() {
     assert!(
         allocations < 32,
         "single element lookup used {allocations} allocations"
+    );
+}
+
+#[test]
+fn inspecting_many_statements_reuses_lexer_tokens() {
+    let _guard = TRACKING_LOCK.lock().unwrap();
+    let source = format!(
+        "Algoritmo prueba\n {}\nFinAlgoritmo",
+        "Escribir 1; ".repeat(3_000)
+    );
+    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+    let info = potoo_pseint_interpreter::source_info(&source, 2);
+    TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+    assert_eq!(info.unwrap().name.as_deref(), Some("escribir"));
+    let allocations = ALLOCATION_COUNT.load(Ordering::Relaxed);
+    assert!(
+        allocations < 100_000,
+        "inspection allocated {allocations} times"
     );
 }
